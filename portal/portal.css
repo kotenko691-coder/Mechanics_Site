@@ -501,3 +501,7 @@ header p { color: rgba(255,255,255,.92); }
   #v-rating .rt-bigplace b { font-size: 56px; } #v-rating .rt-hero { gap: 18px; }
 }
 .lb-row.me { padding-left: 0; margin: 0 -14px; padding: 0 14px; box-shadow: inset 3px 0 0 #000; }
+
+.to-top{position:fixed;right:18px;bottom:18px;width:48px;height:48px;border-radius:50%;border:0;background:#000;color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);z-index:900;opacity:.88}
+.to-top:hover{opacity:1}
+.to-top[hidden]{display:none}

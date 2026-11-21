@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=52">
+    <link rel="stylesheet" href="portal.css?v=53">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -196,6 +196,16 @@
         <p>© Навчальний портал з механіки | Кабінет студента</p>
     </footer>
 
+    <button type="button" id="to-top" class="to-top" aria-label="Нагору" title="Нагору" hidden>&#8593;</button>
+    <script>
+    (function () {
+      var b = document.getElementById('to-top');
+      function u() { var y = window.pageYOffset || document.documentElement.scrollTop; b.hidden = y < 400; }
+      window.addEventListener('scroll', u, { passive: true });
+      b.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      u();
+    })();
+    </script>
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
