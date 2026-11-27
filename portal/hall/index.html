@@ -4956,10 +4956,14 @@ window.__RB = RB;
     for (var i = 1; i < p.length; i++) x.lineTo(p[i][0] * BW, p[i][1] * BH);
     x.stroke();
   }
+  /* усі штрихи (чужі й свої) малюються в одному порядку за часом: гумка й нові штрихи не ховаються під чужими */
+  function sortStrokes(a, b) { var i, o = []; for (i = 0; i < a.length; i++) o.push([a[i], i]); for (i = 0; i < b.length; i++) o.push([b[i], a.length + i]); o.sort(function (x, y) { return ((x[0].t || 0) - (y[0].t || 0)) || (x[1] - y[1]); }); return o.map(function (x) { return x[0]; }); }
+  function allStrokes() { return sortStrokes(remote, mine); }
+  function nowT() { return Date.now() + (window.__srvOff || 0); }
   function renderAll() {
     mx.fillStyle = BG; mx.fillRect(0, 0, BW, BH);
     mx.fillStyle = '#c8c3b4'; mx.font = '28px Georgia'; mx.textAlign = 'left'; if (!mine.length && !remote.length) mx.fillText('Дошка. Торкніться, щоб малювати.', 40, 60);
-    remote.forEach(function (s) { drawStroke(mx, s); }); mine.forEach(function (s) { drawStroke(mx, s); });
+    allStrokes().forEach(function (s) { drawStroke(mx, s); });
     drawRb(mx); drawScene(mx);
     btex.needsUpdate = true; if (ovCtx) { ovCtx.drawImage(master, 0, 0); if (cur_) drawStroke(ovCtx, cur_); }
   }
@@ -6153,7 +6157,7 @@ window.__RB = RB;
   });
   function endStroke(e) {
     if (drawing !== e.pointerId || !cur_) return; drawing = null;
-    var s = cur_; cur_ = null;
+    var s = cur_; cur_ = null; s.t = nowT();
     if (s.p.length > 400) { var k = Math.ceil(s.p.length / 400), r = []; s.p.forEach(function (q, i) { if (i % k === 0 || i === s.p.length - 1) r.push(q); }); s.p = r; }
     mine.push(s); if (mine.length > 1000) mine.shift(); renderAll(); push(s);
   }
@@ -6435,8 +6439,8 @@ window.__RB = RB;
   if (KEY === 'meet') window.__tv = __tvApi;
 
   var warned = false;
-  function fail(e) { if (!warned) { warned = true; toast('Дошка поки видна лише вам: ' + (e && e.code || 'немає доступу до бази'), 5000); } }
-  function push(s) { var f = fb(); if (!f) { fail(); return; } try { f.db.ref('board/' + KEY + '/' + f.uid).push({ c: s.c, w: s.w, p: enc(s.p), t: Date.now() }).catch(fail); } catch (e) { fail(e); } }
+  function fail(e) { if (!warned) { warned = true; setTimeout(function () { warned = false; }, 30000); toast('Дошка поки видна лише вам: ' + (e && e.code || 'немає доступу до бази'), 5000); } }
+  function push(s) { var f = fb(); if (!f) { fail(); return; } try { var r = f.db.ref('board/' + KEY + '/' + f.uid).push(); s.k = r.key; r.set({ c: s.c, w: s.w, p: enc(s.p), t: s.t }).catch(fail); } catch (e) { fail(e); } }
   function clearMine() { mine = []; renderAll(); var f = fb(); if (f) f.db.ref('board/' + KEY + '/' + f.uid).remove().catch(fail); }
   function clearRobot() { scn = null; rbl = null; renderAll(); }
   function clearAll() { mine = []; remote = []; scn = null; rbl = null; renderAll(); var f = fb(); if (f) f.db.ref('board/' + KEY).remove().catch(fail); }
@@ -6444,15 +6448,25 @@ window.__RB = RB;
   var wired = false;
   function wire() {
     var f = fb(); if (!f || wired) return; wired = true;
-    if (SEP) f.db.ref('board/' + KEY + '/' + f.uid).onDisconnect().remove().catch(function () {});
+    if (SEP) {
+      /* після обриву зв'язку сервер стирає мої штрихи (onDisconnect): при поверненні зв'язку зареєструвати знову і відправити свої штрихи наново */
+      var mref = f.db.ref('board/' + KEY + '/' + f.uid), first = true;
+      f.db.ref('.info/connected').on('value', function (cs) {
+        if (cs.val() !== true) return;
+        mref.onDisconnect().remove().catch(function () {});
+        if (first) { first = false; return; }
+        var o = {}; mine.forEach(function (s) { if (s.k) o[s.k] = { c: s.c, w: s.w, p: enc(s.p), t: s.t || 0 }; });
+        if (Object.keys(o).length) mref.update(o).catch(fail);
+      });
+    }
     else f.db.ref('board/' + KEY + '/' + f.uid).orderByChild('t').limitToLast(1000).once('value').then(function (sn) {
       /* переговорна: дошка зберігається, власні штрихи повертаються після повторного входу */
-      var arr = []; sn.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) arr.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p) }); });
+      var arr = []; sn.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) arr.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p), t: +v.t || 0, k: st.key }); });
       if (arr.length && !mine.length) { mine = arr; renderAll(); }
     }).catch(function () {});
     f.db.ref('tv/' + KEY).on('value', function (s) { var v = s.val(); tvState = v && v.d ? v : null; VP.set(KEY, tvState); if (tvState && tvState.d === 'l' && !tvState.k && tvState.t !== lecSeen) { lecSeen = tvState.t; if (tvState.u !== f.uid && cur === MEET && Date.now() + (window.__srvOff || 0) - tvState.t < 45000 && NET && NET.openLecture) { toast('На телевізорі тема: ' + String(tvState.ti || ''), 3500); NET.openLecture(tvState.lid); } } if (!(tvState && myPages && tvState.u === f.uid)) { if (!tvState) { myPages = null; myPdf = null; } } showTv(); }, function () {});
     f.db.ref('board/' + KEY).on('value', function (snap) {
-      var r = []; snap.forEach(function (u) { if (u.key === f.uid) return; u.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) r.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p) }); }); });
+      var r = []; snap.forEach(function (u) { if (u.key === f.uid) return; u.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) r.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p), t: +v.t || 0 }); }); });
       remote = r; renderAll();
     }, function () {});
   }
