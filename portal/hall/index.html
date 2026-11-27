@@ -6448,19 +6448,8 @@ window.__RB = RB;
   var wired = false;
   function wire() {
     var f = fb(); if (!f || wired) return; wired = true;
-    if (SEP) {
-      /* після обриву зв'язку сервер стирає мої штрихи (onDisconnect): при поверненні зв'язку зареєструвати знову і відправити свої штрихи наново */
-      var mref = f.db.ref('board/' + KEY + '/' + f.uid), first = true;
-      f.db.ref('.info/connected').on('value', function (cs) {
-        if (cs.val() !== true) return;
-        mref.onDisconnect().remove().catch(function () {});
-        if (first) { first = false; return; }
-        var o = {}; mine.forEach(function (s) { if (s.k) o[s.k] = { c: s.c, w: s.w, p: enc(s.p), t: s.t || 0 }; });
-        if (Object.keys(o).length) mref.update(o).catch(fail);
-      });
-    }
-    else f.db.ref('board/' + KEY + '/' + f.uid).orderByChild('t').limitToLast(1000).once('value').then(function (sn) {
-      /* переговорна: дошка зберігається, власні штрихи повертаються після повторного входу */
+    f.db.ref('board/' + KEY + '/' + f.uid).orderByChild('t').limitToLast(1000).once('value').then(function (sn) {
+      /* дошка зберігається на сервері: власні штрихи повертаються після повторного входу (стирає лише гумка, «Стерти моє» чи «Стерти все») */
       var arr = []; sn.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) arr.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p), t: +v.t || 0, k: st.key }); });
       if (arr.length && !mine.length) { mine = arr; renderAll(); }
     }).catch(function () {});
