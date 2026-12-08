@@ -531,6 +531,23 @@
     return i < 0 ? html + REPORTER : html.slice(0, i) + REPORTER + html.slice(i);
   }
 
+  // Сторінки в рамках (бланки) просять ім'я студента й збереження: у рамці без allow-same-origin своє сховище недоступне
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object' || !(d.portalReq || d.portalSave !== undefined)) return;
+    var ok = false, frs = document.querySelectorAll('iframe.lec-frame');
+    for (var i = 0; i < frs.length; i++) if (frs[i].contentWindow === e.source) ok = true;
+    if (!ok) return;
+    var em = String((me && me.student && me.student.email) || (me && me.email) || 'x'), k = 'pf|' + em + '|' + String(d.key || '').slice(0, 40);
+    if (d.portalReq) {
+      var st = null; try { st = localStorage.getItem(k); } catch (x) {}
+      var nm = (me && me.student && me.student.name) || '';
+      e.source.postMessage({ portalWho: { name: nm, group: (me && me.student && me.student.group) || '' }, portalStore: st }, '*');
+    } else if (typeof d.portalSave === 'string' && d.portalSave.length < 200000) {
+      try { localStorage.setItem(k, d.portalSave); } catch (x) {}
+    }
+  });
+
   function makeFrame(title, html, auto) {
     var f = document.createElement('iframe');
     f.className = 'lec-frame' + (auto ? ' auto' : '');
