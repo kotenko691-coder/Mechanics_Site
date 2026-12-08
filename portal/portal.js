@@ -534,10 +534,18 @@
   // Сторінки в рамках (бланки) просять ім'я студента й збереження: у рамці без allow-same-origin своє сховище недоступне
   window.addEventListener('message', function (e) {
     var d = e.data;
-    if (!d || typeof d !== 'object' || !(d.portalReq || d.portalSave !== undefined)) return;
+    if (!d || typeof d !== 'object' || !(d.portalReq || d.portalSave !== undefined || d.portalDownload)) return;
     var ok = false, frs = document.querySelectorAll('iframe.lec-frame');
     for (var i = 0; i < frs.length; i++) if (frs[i].contentWindow === e.source) ok = true;
     if (!ok) return;
+    if (d.portalDownload) {
+      var dl = d.portalDownload, nmf = String(dl.name || 'answers.doc').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120);
+      var bl = new Blob(['\ufeff' + String(dl.html || '').slice(0, 2000000)], { type: 'application/msword' });
+      var an = document.createElement('a'); an.href = URL.createObjectURL(bl); an.download = nmf;
+      document.body.appendChild(an); an.click();
+      setTimeout(function () { an.remove(); URL.revokeObjectURL(an.href); }, 1000);
+      return;
+    }
     var em = String((me && me.student && me.student.email) || (me && me.email) || 'x'), k = 'pf|' + em + '|' + String(d.key || '').slice(0, 40);
     if (d.portalReq) {
       var st = null; try { st = localStorage.getItem(k); } catch (x) {}
