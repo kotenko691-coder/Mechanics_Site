@@ -525,8 +525,10 @@
     '</style>';
 
   function withReporter(html) {
+    // сторінка з власним оформленням (мета portal-style=own) не отримує біле оформлення конспекту
+    var own = /name=["']portal-style["']\s+content=["']own["']/.test(html);
     var hi = html.indexOf('</head>');
-    if (hi >= 0) html = html.slice(0, hi) + NOTES_CSS + html.slice(hi); else html = NOTES_CSS + html;
+    if (!own) { if (hi >= 0) html = html.slice(0, hi) + NOTES_CSS + html.slice(hi); else html = NOTES_CSS + html; }
     var i = html.lastIndexOf('</body>');
     return i < 0 ? html + REPORTER : html.slice(0, i) + REPORTER + html.slice(i);
   }
