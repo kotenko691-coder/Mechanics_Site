@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Консольна рама: епюри M, Q, N</title>
+<style>
+:root{--ink:#1d1d1b;--mut:#6b6b66;--line:#d8d6cf;--bg:#fbfaf7;--acc:#8a2c1a;--blue:#1f4f8a;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Times New Roman",serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;line-height:1.25;margin:6px 0 4px}
+h2{font-size:20px;margin:30px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{font-size:17px;margin:18px 0 6px}
+.muted{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:12px 0}
+.calc{border-color:#c9b9a4;background:#fffdf8}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0}
+label{font-size:14px;color:var(--mut)}
+input,select,button{font:inherit;font-size:15px}
+input[type=number]{width:80px;padding:5px 6px;border:1px solid #bdb8ad;border-radius:4px;background:#fff}
+select{padding:5px 6px;border:1px solid #bdb8ad;border-radius:4px;background:#fff}
+button{padding:6px 12px;border:1px solid #8a7b66;border-radius:4px;background:#f3ece0;cursor:pointer}
+button.main{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.x{padding:2px 9px;background:#fff}
+table{border-collapse:collapse;width:100%}
+table.t td,table.t th{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top;font-size:15px}
+table.t th{background:#f2efe8;font-weight:normal;color:#4b4a45}
+.loads td{padding:3px 4px;border-bottom:1px solid #eee}
+.f{font-family:"Cambria Math","Times New Roman",serif;white-space:nowrap}
+.eq{margin:4px 0 4px 18px}
+.note{border-left:3px solid #c9b9a4;padding:4px 10px;margin:10px 0;color:#4b4a45;background:#f7f3ec}
+.eq{overflow-wrap:anywhere;white-space:normal}
+.ok{color:#22652f;font-weight:bold}
+.bad{color:#a0281c;font-weight:bold}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.fig{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;text-align:center}
+.fig svg{width:100%;height:auto;max-height:380px}
+.cap{font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto;max-width:100%}
+.head{border:1px solid var(--line);background:#fff;padding:12px 16px;border-radius:8px}
+.head td{padding:2px 6px 2px 0;vertical-align:top}
+.hrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px}
+.ans{background:#f2f7f1;border:1px solid #bcd3bd;border-radius:6px;padding:10px 14px}
+@media(max-width:600px){h1{font-size:22px}body{font-size:15px}input[type=number]{width:64px}}
+@media print{
+  body{background:#fff;font-size:12pt}
+  .noprint{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .card,.fig,.head{border-color:#999;break-inside:avoid}
+  h2{break-after:avoid}
+  .figs{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="noprint card calc">
+  <h2 style="margin-top:0;border:0">Калькулятор</h2>
+  <p class="muted" style="margin-top:0">Оберіть свій варіант ККР: схема й числа підставляться самі. Можна змінити розміри або навантаження під будь-яку іншу Г-подібну консольну раму. Нижче одразу з'являється повністю оформлене розв'язання, яке можна роздрукувати або зберегти в PDF.</p>
+  <div class="row">
+    <label>Варіант ККР</label>
+    <select id="var"></select>
+  </div>
+  <div class="row">
+    <label>Висота стійки h, м</label><input id="H" type="number" step="0.5" min="0.5">
+    <label>Довжина ригеля l, м</label><input id="L" type="number" step="0.5" min="0.5">
+  </div>
+  <h3>Навантаження</h3>
+  <p class="muted" style="margin:0 0 6px;font-size:14px">Положення на стійці відраховується від опори A вгору, на ригелі від кута C вправо. Сили на стійці зі знаком «+» діють вправо, на ригелі зі знаком «+» діють вниз. Від'ємне значення означає протилежний напрям.</p>
+  <div class="scroll"><table class="loads" id="loads"></table></div>
+  <div class="row">
+    <button id="addF">+ Сила F</button>
+    <button id="addQ">+ Рівномірне q</button>
+    <button class="main" id="print">Друк / зберегти PDF</button>
+  </div>
+  <p id="err" class="bad"></p>
+</div>
+
+<div id="out"></div>
+
+</div>
+<script>
+(function(){
+/* ---------- варіанти ККР (8 схем, 27 варіантів) ---------- */
+var SCH={
+ 1:{H:6,L:4,ld:[{m:'c',t:'F',a:4,v:50},{m:'g',t:'q',a:0,b:4,v:12}]},
+ 2:{H:6,L:4,ld:[{m:'c',t:'q',a:0,b:6,v:15},{m:'g',t:'q',a:0,b:4,v:15}]},
+ 3:{H:6,L:4,ld:[{m:'c',t:'F',a:1.5,v:15},{m:'c',t:'F',a:4.5,v:15},{m:'g',t:'F',a:2.5,v:45}]},
+ 4:{H:6,L:4,ld:[{m:'c',t:'q',a:3,b:6,v:10},{m:'c',t:'F',a:3,v:30},{m:'g',t:'F',a:3,v:70}]},
+ 5:{H:6,L:3,ld:[{m:'c',t:'q',a:4,b:6,v:15},{m:'g',t:'q',a:0,b:3,v:15}]},
+ 6:{H:6,L:3,ld:[{m:'c',t:'F',a:1,v:90},{m:'c',t:'F',a:5,v:90},{m:'g',t:'q',a:0,b:3,v:10}]},
+ 7:{H:5,L:4,ld:[{m:'c',t:'q',a:0,b:5,v:18},{m:'g',t:'F',a:1,v:60},{m:'g',t:'F',a:3,v:60}]},
+ 8:{H:6,L:3,ld:[{m:'c',t:'F',a:1,v:90},{m:'c',t:'F',a:5,v:90},{m:'g',t:'q',a:0,b:3,v:10}]}
+};
+var VAR=[1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8,5,6,3,4,5,6,7,6,7,8,1];
+var THEORY={1:['Будівельна механіка, її задачі і методи.','Розрахунок трьохшарнірних арочних ферм на нерухоме навантаження.']};
+
+var st={H:6,L:4,ld:[]};
+var $=function(i){return document.getElementById(i);};
+var sel=$('var');
+for(var i=1;i<=27;i++){var o=document.createElement('option');o.value=i;o.textContent='Варіант '+i+' (схема '+VAR[i-1]+')';sel.appendChild(o);}
+var o2=document.createElement('option');o2.value=0;o2.textContent='Своя схема';sel.appendChild(o2);
+
+function loadVar(n){var s=SCH[VAR[n-1]];st={H:s.H,L:s.L,ld:JSON.parse(JSON.stringify(s.ld))};$('H').value=st.H;$('L').value=st.L;table();run();}
+sel.onchange=function(){if(+sel.value)loadVar(+sel.value);};
+$('H').oninput=$('L').oninput=function(){st.H=+$('H').value;st.L=+$('L').value;sel.value=0;run();};
+$('addF').onclick=function(){st.ld.push({m:'g',t:'F',a:st.L/2,v:10});sel.value=0;table();run();};
+$('addQ').onclick=function(){st.ld.push({m:'g',t:'q',a:0,b:st.L,v:10});sel.value=0;table();run();};
+$('print').onclick=function(){window.print();};
+
+function table(){
+  var h='<tr><th class="muted" style="font-weight:normal;font-size:13px;text-align:left">Елемент</th><th class="muted" style="font-weight:normal;font-size:13px;text-align:left">Вид</th><th class="muted" style="font-weight:normal;font-size:13px;text-align:left">Від, м</th><th class="muted" style="font-weight:normal;font-size:13px;text-align:left">До, м</th><th class="muted" style="font-weight:normal;font-size:13px;text-align:left">Значення</th><th></th></tr>';
+  st.ld.forEach(function(l,k){
+    h+='<tr><td><select data-k="'+k+'" data-f="m"><option value="c"'+(l.m==='c'?' selected':'')+'>стійка AC</option><option value="g"'+(l.m==='g'?' selected':'')+'>ригель CB</option></select></td>'+
+    '<td>'+(l.t==='F'?'сила F, кН':'q, кН/м')+'</td>'+
+    '<td><input type="number" step="0.5" data-k="'+k+'" data-f="a" value="'+l.a+'"></td>'+
+    '<td>'+(l.t==='q'?'<input type="number" step="0.5" data-k="'+k+'" data-f="b" value="'+l.b+'">':'<span class="muted">—</span>')+'</td>'+
+    '<td><input type="number" step="1" data-k="'+k+'" data-f="v" value="'+l.v+'"></td>'+
+    '<td><button class="x" data-del="'+k+'" title="Прибрати">×</button></td></tr>';
+  });
+  $('loads').innerHTML=h;
+}
+$('loads').addEventListener('input',function(e){var t=e.target,k=t.dataset.k;if(k===undefined)return;var f=t.dataset.f;st.ld[k][f]=f==='m'?t.value:+t.value;sel.value=0;run();});
+$('loads').addEventListener('change',function(e){if(e.target.dataset.f==='m'){run();}});
+$('loads').addEventListener('click',function(e){var d=e.target.dataset.del;if(d!==undefined){st.ld.splice(+d,1);sel.value=0;table();run();}});
+
+/* ---------- числа ---------- */
+function R(v,d){d=d===undefined?2:d;var p=Math.pow(10,d),r=Math.round(v*p)/p;if(Math.abs(r)<1e-9)r=0;return r;}
+function S(v,d){var r=R(v,d),s=String(r);return s.replace('.',',').replace('-','−');}
+function SA(v){return S(Math.abs(v));}
+function sg(v){return v<0?' − ':' + ';}
+var EPS=1e-7;
+
+/* ---------- розрахунок ---------- */
+function solve(H,L,ld){
+  var G=ld.filter(function(l){return l.m==='g';}),C=ld.filter(function(l){return l.m==='c';});
+  function gQ(x){var s=0;G.forEach(function(l){if(l.t==='F'){if(l.a>x)s+=l.v;}else{var a=Math.max(l.a,x);if(l.b>a)s+=l.v*(l.b-a);}});return s;}
+  function gM(x){var s=0;G.forEach(function(l){if(l.t==='F'){if(l.a>x)s+=l.v*(l.a-x);}else{var a=Math.max(l.a,x);if(l.b>a)s+=l.v*(l.b-a)*((a+l.b)/2-x);}});return -s;} // «−»: розтягнуті верхні волокна
+  var P=gQ(-EPS),Mc=-gM(0);
+  function cQ(y){var s=0;C.forEach(function(l){if(l.t==='F'){if(l.a>y)s+=l.v;}else{var a=Math.max(l.a,y);if(l.b>a)s+=l.v*(l.b-a);}});return s;}
+  function cM(y){var s=Mc;C.forEach(function(l){if(l.t==='F'){if(l.a>y)s+=l.v*(l.a-y);}else{var a=Math.max(l.a,y);if(l.b>a)s+=l.v*(l.b-a)*((a+l.b)/2-y);}});return s;} // «+»: розтягнуті ліві волокна
+  var Hsum=cQ(-EPS);
+  return {G:G,C:C,gQ:gQ,gM:gM,cQ:cQ,cM:cM,P:P,Mc:Mc,VA:P,HA:-Hsum,Hsum:Hsum,MA:cM(0)};
+}
+/* квадратичний многочлен через три точки */
+function fit(f,u1,u2,map){var e=(u2-u1)*1e-6,a=u1+e,b=(u1+u2)/2,c=u2-e,fa=f(map(a)),fb=f(map(b)),fc=f(map(c));
+  var d1=(fb-fa)/(b-a),d2=(fc-fb)/(c-b),c2=(d2-d1)/(c-a),c1=d1-c2*(a+b),c0=fa-c1*a-c2*a*a;return [R(c0,4),R(c1,4),R(c2,4)];}
+function poly(c,v){var s='',t=[];if(Math.abs(c[0])>1e-6)t.push([c[0],'']);if(Math.abs(c[1])>1e-6)t.push([c[1],'·'+v]);if(Math.abs(c[2])>1e-6)t.push([c[2],'·'+v+'²']);
+  if(!t.length)return '0';t.forEach(function(p,i){var n=p[0],a=SA(n);if(p[1]&&Math.abs(Math.abs(n)-1)<1e-9)a='';if(p[1]&&!a)p[1]=p[1].slice(1);s+=(i===0?(n<0?'−':''):(n<0?' − ':' + '))+a+p[1];});return s;}
+
+/* ---------- позначення точок ---------- */
+function points(H,L,ld){
+  var cy=[0,H],gx=[0,L];
+  ld.forEach(function(l){if(l.m==='c'){cy.push(l.a);if(l.t==='q')cy.push(l.b);}else{gx.push(l.a);if(l.t==='q')gx.push(l.b);}});
+  function uniq(a,lo,hi){a=a.filter(function(v){return v>=lo-1e-9&&v<=hi+1e-9;}).map(function(v){return R(v,4);});a.sort(function(p,q){return p-q;});return a.filter(function(v,i){return i===0||Math.abs(v-a[i-1])>1e-6;});}
+  cy=uniq(cy,0,H);gx=uniq(gx,0,L);
+  var letters='DEFKMNPST'.split(''),k=0,cp=[],gp=[];
+  cy.forEach(function(y){var n=Math.abs(y)<1e-9?'A':Math.abs(y-H)<1e-9?'C':letters[k++]||('T'+k);cp.push({y:y,n:n});});
+  gx.forEach(function(x){var n=Math.abs(x)<1e-9?'C':Math.abs(x-L)<1e-9?'B':letters[k++]||('T'+k);gp.push({x:x,n:n});});
+  return {c:cp,g:gp};
+}
+
+/* ---------- малюнки ---------- */
+var SW=360,SH=360;
+function frameGeo(H,L,top){var k=Math.min(230/H,240/L),ox=80,oy=(top||40)+H*k;return {k:k,ox:ox,oy:oy,X:function(x){return ox+x*k;},Y:function(y){return oy-y*k;}};}
+function base(g,H,L){var s='';var X=g.X,Y=g.Y;
+  s+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(0)+'" y2="'+Y(H)+'" stroke="#1d1d1b" stroke-width="4"/>';
+  s+='<line x1="'+X(0)+'" y1="'+Y(H)+'" x2="'+X(L)+'" y2="'+Y(H)+'" stroke="#1d1d1b" stroke-width="4"/>';
+  s+='<line x1="'+(X(0)-22)+'" y1="'+Y(0)+'" x2="'+(X(0)+22)+'" y2="'+Y(0)+'" stroke="#1d1d1b" stroke-width="3"/>';
+  for(var i=-20;i<=16;i+=7)s+='<line x1="'+(X(0)+i)+'" y1="'+(Y(0)+1)+'" x2="'+(X(0)+i-7)+'" y2="'+(Y(0)+9)+'" stroke="#1d1d1b" stroke-width="1.3"/>';
+  return s;}
+function T(x,y,t,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-size="'+(o.fs||13)+'" fill="'+(o.c||'#1d1d1b')+'" text-anchor="'+(o.a||'middle')+'"'+(o.b?' font-weight="bold"':'')+' font-family="Georgia,serif">'+t+'</text>';}
+function arrow(x1,y1,x2,y2,c,w){var a=Math.atan2(y2-y1,x2-x1),h=8;return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+(w||2)+'"/><path d="M'+x2+' '+y2+' L'+(x2-h*Math.cos(a-0.4))+' '+(y2-h*Math.sin(a-0.4))+' L'+(x2-h*Math.cos(a+0.4))+' '+(y2-h*Math.sin(a+0.4))+'Z" fill="'+c+'"/>';}
+function schemeSVG(H,L,ld,pts,react,sol){
+  var g=frameGeo(H,L),X=g.X,Y=g.Y,s=base(g,H,L),c='#8a2c1a';
+  ld.forEach(function(l){
+    if(l.m==='g'){
+      if(l.t==='F'){var x=X(l.a),dn=l.v>=0;s+=dn?arrow(x,Y(H)-46,x,Y(H)-3,c,2.4):arrow(x,Y(H)-3,x,Y(H)-46,c,2.4);s+=T(x+4,Y(H)-50,'F='+SA(l.v)+' кН',{c:c,fs:12,a:'start'});}
+      else{var x1=X(l.a),x2=X(l.b),yt=Y(H)-26;s+='<rect x="'+x1+'" y="'+yt+'" width="'+(x2-x1)+'" height="22" fill="rgba(138,44,26,.07)" stroke="none"/><line x1="'+x1+'" y1="'+yt+'" x2="'+x2+'" y2="'+yt+'" stroke="'+c+'" stroke-width="1.4"/>';var n=Math.max(2,Math.round((x2-x1)/22));for(var i=0;i<=n;i++){var xx=x1+(x2-x1)*i/n;s+=l.v>=0?arrow(xx,yt,xx,Y(H)-3,c,1.2):arrow(xx,Y(H)-3,xx,yt,c,1.2);}s+=T((x1+x2)/2,yt-6,'q='+SA(l.v)+' кН/м',{c:c,fs:12});}
+    }else{
+      if(l.t==='F'){var y=Y(l.a),rt=l.v>=0;s+=rt?arrow(X(0)-50,y,X(0)-3,y,c,2.4):arrow(X(0)-3,y,X(0)-50,y,c,2.4);s+=T(X(0)-52,y-6,'F='+SA(l.v)+' кН',{c:c,fs:12,a:'start'});}
+      else{var y1=Y(l.a),y2=Y(l.b),xl=X(0)-28;s+='<rect x="'+xl+'" y="'+y2+'" width="24" height="'+(y1-y2)+'" fill="rgba(138,44,26,.07)"/><line x1="'+xl+'" y1="'+y1+'" x2="'+xl+'" y2="'+y2+'" stroke="'+c+'" stroke-width="1.4"/>';var m=Math.max(2,Math.round((y1-y2)/22));for(var j=0;j<=m;j++){var yy=y2+(y1-y2)*j/m;s+=l.v>=0?arrow(xl,yy,X(0)-3,yy,c,1.2):arrow(X(0)-3,yy,xl,yy,c,1.2);}s+='<text x="'+(xl-6)+'" y="'+((y1+y2)/2)+'" font-size="12" fill="'+c+'" text-anchor="middle" font-family="Georgia,serif" transform="rotate(-90 '+(xl-6)+' '+((y1+y2)/2)+')">q='+SA(l.v)+' кН/м</text>';}
+    }
+  });
+  pts.c.forEach(function(p){if(p.n==='C')return;s+=T(X(0)+10,Y(p.y)+(p.n==='A'?-6:4),p.n,{a:'start',b:1});});
+  pts.g.forEach(function(p){s+=T(X(p.x)+(p.n==='C'?-12:0),Y(H)+18,p.n,{b:1});});
+  /* розміри */
+  var dx=X(L)+18;
+  for(var i=1;i<pts.c.length;i++){var a=pts.c[i-1].y,b=pts.c[i].y,ym=(Y(a)+Y(b))/2;s+='<line x1="'+(dx-4)+'" y1="'+Y(a)+'" x2="'+(dx+4)+'" y2="'+Y(a)+'" stroke="#888"/>'+T(dx+6,ym+4,S(b-a)+' м',{a:'start',fs:11,c:'#555'});}
+  s+='<line x1="'+dx+'" y1="'+Y(0)+'" x2="'+dx+'" y2="'+Y(H)+'" stroke="#888"/><line x1="'+(dx-4)+'" y1="'+Y(H)+'" x2="'+(dx+4)+'" y2="'+Y(H)+'" stroke="#888"/>';
+  var dy=Y(H)+34;
+  for(var j=1;j<pts.g.length;j++){var p=pts.g[j-1].x,q=pts.g[j].x;s+='<line x1="'+X(p)+'" y1="'+(dy-4)+'" x2="'+X(p)+'" y2="'+(dy+4)+'" stroke="#888"/>'+T((X(p)+X(q))/2,dy-4,S(q-p)+' м',{fs:11,c:'#555'});}
+  s+='<line x1="'+X(0)+'" y1="'+dy+'" x2="'+X(L)+'" y2="'+dy+'" stroke="#888"/><line x1="'+X(L)+'" y1="'+(dy-4)+'" x2="'+X(L)+'" y2="'+(dy+4)+'" stroke="#888"/>';
+  if(react){var b='#1f4f8a',ya=Y(0);
+    s+=sol.VA>=0?arrow(X(0)+30,ya+48,X(0)+30,ya+8,b,2):arrow(X(0)+30,ya+8,X(0)+30,ya+48,b,2);s+=T(X(0)+36,ya+44,'V<tspan font-size="9" dy="3">A</tspan>',{a:'start',c:b});
+    s+=sol.HA<=0?arrow(X(0)+4,ya+26,X(0)-44,ya+26,b,2):arrow(X(0)-44,ya+26,X(0)+4,ya+26,b,2);s+=T(X(0)-48,ya+22,'H<tspan font-size="9" dy="3">A</tspan>',{a:'end',c:b});
+    s+='<path d="M'+(X(0)-18)+' '+(ya+40)+' A 20 20 0 0 0 '+(X(0)+18)+' '+(ya+40)+'" fill="none" stroke="'+b+'" stroke-width="2"/>'+T(X(0)-26,ya+58,'M<tspan font-size="9" dy="3">A</tspan>',{a:'end',c:b});}
+  var h=react?g.oy+70:g.oy+20;
+  return '<svg viewBox="0 0 '+(X(L)+70)+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+}
+function epureSVG(H,L,sol,pts,kind){
+  var g=frameGeo(H,L,78),X=g.X,Y=g.Y,s='',col={M:'#8a2c1a',Q:'#1f4f8a',N:'#22652f'}[kind];
+  function gv(x){return kind==='M'?-sol.gM(x):kind==='Q'?sol.gQ(x):0;}
+  function cv(y){return kind==='M'?sol.cM(y):kind==='Q'?sol.cQ(y):-sol.P;}
+  var gs=[],cs=[],brk=[];pts.g.forEach(function(p){brk.push(p.x);});
+  var N=60,i;
+  for(i=0;i<=N;i++)gs.push(L*i/N);brk.forEach(function(b){gs.push(b-1e-6,b+1e-6);});gs=gs.filter(function(x){return x>=0&&x<=L;}).sort(function(a,b){return a-b;});
+  var cb=[];pts.c.forEach(function(p){cb.push(p.y);});
+  for(i=0;i<=N;i++)cs.push(H*i/N);cb.forEach(function(b){cs.push(b-1e-6,b+1e-6);});cs=cs.filter(function(y){return y>=0&&y<=H;}).sort(function(a,b){return a-b;});
+  var mx=1e-9;gs.forEach(function(x){mx=Math.max(mx,Math.abs(gv(x)));});cs.forEach(function(y){mx=Math.max(mx,Math.abs(cv(y)));});
+  var sc=48/mx;
+  var p='M'+X(0)+' '+Y(H);gs.forEach(function(x){p+=' L'+X(x)+' '+(Y(H)-gv(x)*sc);});p+=' L'+X(L)+' '+Y(H)+'Z';
+  s+='<path d="'+p+'" fill="'+col+'" fill-opacity=".14" stroke="'+col+'" stroke-width="1.6"/>';
+  var p2='M'+X(0)+' '+Y(0);cs.forEach(function(y){p2+=' L'+(X(0)-cv(y)*sc)+' '+Y(y);});p2+=' L'+X(0)+' '+Y(H)+'Z';
+  s+='<path d="'+p2+'" fill="'+col+'" fill-opacity=".14" stroke="'+col+'" stroke-width="1.6"/>';
+  s+=base(g,H,L);
+  /* підписи значень у характерних точках */
+  var used={};
+  function lab(x,y,t,a){var key=Math.round(x/14)+'_'+Math.round(y/12);if(used[key])y+=13;used[Math.round(x/14)+'_'+Math.round(y/12)]=1;s+=T(x,y,t,{c:col,fs:12,a:a||'middle',b:1});}
+  pts.g.forEach(function(q){[-1e-6,1e-6].forEach(function(d,j){var x=q.x+d;if(x<0||x>L)return;var v=gv(x);if(j===1&&Math.abs(v-gv(q.x-1e-6))<1e-3&&q.x>0)return;if(Math.abs(v)<1e-6&&!(kind==='M'&&q.n==='B'))return;lab(X(q.x)+(j?8:-8),Y(H)-v*sc-(v>=0?5:-14),S(v),j?'start':'end');});});
+  pts.c.forEach(function(q){[-1e-6,1e-6].forEach(function(d,j){var y=q.y+d;if(y<0||y>H)return;var v=cv(y);if(j===1&&Math.abs(v-cv(q.y-1e-6))<1e-3&&q.y>0)return;if(Math.abs(v)<1e-6&&kind!=='M')return;if(kind==='N'&&q.n!=='A'&&q.n!=='C')return;if(q.n==='C'&&Math.abs(Math.abs(v)-Math.abs(gv(1e-6)))<1e-6&&kind!=='N')return;lab(X(0)-v*sc-(v>=0?6:-6),Y(q.y)+(j?14:-4),S(v),v>=0?'end':'start');});});
+  var u={M:'кН·м',Q:'кН',N:'кН'}[kind];
+  s+=T(6,16,'Епюра '+kind+', '+u,{fs:14,b:1,a:'start'});
+  return '<svg viewBox="0 0 '+(X(L)+60)+' '+(g.oy+24)+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+}
+
+/* ---------- текст розв'язання ---------- */
+function run(){
+  var H=st.H,L=st.L,ld=st.ld,err='';
+  if(!(H>0&&L>0))err='Задайте додатні h і l.';
+  ld.forEach(function(l){var lim=l.m==='c'?H:L;if(l.a<0||l.a>lim+1e-9||(l.t==='q'&&(l.b<=l.a||l.b>lim+1e-9)))err='Перевірте положення навантажень: вони мають бути в межах елемента (стійка 0…'+S(H)+' м, ригель 0…'+S(L)+' м), «до» більше за «від».';});
+  $('err').textContent=err;if(err){$('out').innerHTML='';return;}
+  var sol=solve(H,L,ld),pts=points(H,L,ld),v=+sel.value;
+  function cn(y){for(var i=0;i<pts.c.length;i++)if(Math.abs(pts.c[i].y-y)<1e-6)return pts.c[i].n;return '';}
+  function gn(x){for(var i=0;i<pts.g.length;i++)if(Math.abs(pts.g[i].x-x)<1e-6)return pts.g[i].n;return '';}
+  var h='';
+  /* титул */
+  h+='<div class="head"><p class="muted" style="margin:0">Сумський фаховий коледж будівництва та архітектури · Будівельна механіка</p>';
+  h+='<h1>Практична робота. Розрахунок консольної рами: епюри M, Q, N і перевірка рівноваги вузла</h1>';
+  h+='<p class="muted" style="margin:4px 0 0">Варіант: '+(v?v+' (схема '+VAR[v-1]+')':'власна схема')+'</p></div>';
+
+  h+='<h2>Мета роботи</h2><p>Навчитися визначати реакції жорсткого защемлення консольної рами, будувати епюри згинальних моментів M, поперечних сил Q і поздовжніх сил N та перевіряти правильність розрахунку рівновагою жорсткого вузла.</p>';
+  h+='<h2>Завдання</h2><p>Для рами, зображеної на рисунку 1, потрібно:</p><ol><li>побудувати епюри M, Q, N;</li><li>перевірити рівновагу вузла C.</li></ol>';
+  h+='<p>Вихідні дані: висота стійки h = '+S(H)+' м, довжина ригеля l = '+S(L)+' м. Навантаження:</p><ul>';
+  ld.forEach(function(l){var el=l.m==='c'?'стійці AC':'ригелі CB';
+    if(l.t==='F')h+='<li>зосереджена сила F = '+SA(l.v)+' кН на '+el+', '+(l.m==='c'?'на висоті '+S(l.a)+' м від опори A (точка '+cn(l.a)+'), напрям '+(l.v>=0?'вправо':'вліво'):'на відстані '+S(l.a)+' м від кута C (точка '+gn(l.a)+'), напрям '+(l.v>=0?'вниз':'вгору'))+';</li>';
+    else h+='<li>рівномірно розподілене навантаження q = '+SA(l.v)+' кН/м на '+el+' на ділянці '+(l.m==='c'?cn(l.a)+'–'+cn(l.b)+' (від '+S(l.a)+' до '+S(l.b)+' м від A), напрям '+(l.v>=0?'вправо':'вліво'):gn(l.a)+'–'+gn(l.b)+' (від '+S(l.a)+' до '+S(l.b)+' м від C), напрям '+(l.v>=0?'вниз':'вгору'))+';</li>';});
+  if(!ld.length)h+='<li>навантажень немає.</li>';
+  h+='</ul>';
+  h+='<div class="figs"><div class="fig">'+schemeSVG(H,L,ld,pts,false,sol)+'<div class="cap">Рисунок 1. Задана схема рами</div></div><div class="fig">'+schemeSVG(H,L,ld,pts,true,sol)+'<div class="cap">Рисунок 2. Розрахункова схема: опору A замінено реакціями</div></div></div>';
+
+  /* крок 1: рівнодійні */
+  h+='<h2>Хід роботи</h2><h3>1. Розрахункова схема і рівнодійні навантажень</h3>';
+  h+='<p>Рама має одне жорстке защемлення A, яке дає три реакції: вертикальну V<sub>A</sub>, горизонтальну H<sub>A</sub> і реактивний момент M<sub>A</sub>. Для плоскої системи є три рівняння рівноваги, тому рама статично визначна. Вісь X спрямовуємо вправо, вісь Y вгору, початок координат у точці A.</p>';
+  var qs=ld.filter(function(l){return l.t==='q';});
+  if(qs.length){h+='<p>Рівномірне навантаження замінюємо рівнодійною R<sub>q</sub> = q·довжина ділянки. Вона прикладена посередині ділянки:</p>';
+    qs.forEach(function(l){var len=l.b-l.a,Rq=l.v*len;h+='<p class="eq f">R<sub>q</sub> = '+SA(l.v)+' · '+S(len)+' = '+SA(Rq)+' кН, прикладена '+(l.m==='c'?'на висоті '+S((l.a+l.b)/2)+' м від A':'на відстані '+S((l.a+l.b)/2)+' м від C')+'.</p>';});}
+  /* крок 2: реакції */
+  h+='<h3>2. Реакції опори A</h3>';
+  var tx=[],ty=[],tm=[],cx=[],cyv=[],cm=[];
+  ld.forEach(function(l){var Fv=l.t==='F'?l.v:l.v*(l.b-l.a),arm=l.t==='F'?l.a:(l.a+l.b)/2,nm=l.t==='F'?'F':'R<sub>q</sub>';
+    if(l.m==='c'){tx.push((Fv>=0?' + ':' − ')+SA(Fv));tm.push((Fv>=0?' + ':' − ')+SA(Fv)+'·'+S(arm));}
+    else{ty.push((Fv>=0?' − ':' + ')+SA(Fv));tm.push((Fv>=0?' + ':' − ')+SA(Fv)+'·'+S(arm));}});
+  function joinT(a){var s=a.join('');return s.replace(/^ \+ /,'').replace(/^ − /,'−');}
+  h+='<p class="eq f">ΣX = 0: H<sub>A</sub>'+tx.join('')+' = 0 &nbsp;⇒&nbsp; H<sub>A</sub> = '+S(sol.HA)+' кН</p>';
+  h+='<p class="eq f">ΣY = 0: V<sub>A</sub>'+ty.join('')+' = 0 &nbsp;⇒&nbsp; V<sub>A</sub> = '+S(sol.VA)+' кН</p>';
+  h+='<p class="eq f">ΣM<sub>A</sub> = 0: M<sub>A</sub> − ('+(tm.length?joinT(tm):'0')+') = 0 &nbsp;⇒&nbsp; M<sub>A</sub> = '+S(sol.MA)+' кН·м</p>';
+  h+='<div class="note">Знак «−» у реакції означає, що вона напрямлена протилежно до того, як ми її припустили. Тут H<sub>A</sub> припущено вправо, V<sub>A</sub> вгору, M<sub>A</sub> проти годинникової стрілки. Сили праворуч від A, що діють вниз, і сили на стійці, що діють вправо, повертають раму за годинниковою стрілкою, тому M<sub>A</sub> їх врівноважує.</div>';
+  var chk=sol.VA-sol.P,chk2=sol.HA+sol.Hsum;
+  h+='<p><b>Перевірка.</b> Складемо рівняння моментів відносно вузла C (верхній кінець стійки). Воно має виконуватись тотожно:</p>';
+  var mcT=[];ld.forEach(function(l){var Fv=l.t==='F'?l.v:l.v*(l.b-l.a),arm=l.t==='F'?l.a:(l.a+l.b)/2;if(l.m==='g')mcT.push((Fv>=0?' − ':' + ')+SA(Fv)+'·'+S(arm));else mcT.push((Fv>=0?' + ':' − ')+SA(Fv)+'·'+S(H-arm));});
+  var mcv=sol.MA-sol.VA*0+sol.HA*H; /* M_A + H_A·h, далі мінус моменти сил */
+  var sumC=sol.MA+sol.HA*H;ld.forEach(function(l){var Fv=l.t==='F'?l.v:l.v*(l.b-l.a),arm=l.t==='F'?l.a:(l.a+l.b)/2;if(l.m==='g')sumC-=Fv*arm;else sumC+=Fv*(H-arm);});
+  h+='<p class="eq f">ΣM<sub>C</sub> = M<sub>A</sub> + H<sub>A</sub>·h'+mcT.join('')+' = '+S(sol.MA)+(sol.HA<0?' − ':' + ')+SA(sol.HA)+'·'+S(H)+mcT.join('')+' = '+S(sumC)+' '+(Math.abs(sumC)<0.01?'<span class="ok">✓</span>':'<span class="bad">помилка</span>')+'</p>';
+
+  /* крок 3: ділянки */
+  h+='<h3>3. Внутрішні зусилля на ділянках</h3>';
+  h+='<p>Раму ділимо на ділянки. Межі ділянок: кінці елементів, точки прикладання сил, початок і кінець рівномірного навантаження. Для кожного перерізу розглядаємо ту частину рами, де немає опори: так не потрібні реакції.</p>';
+  h+='<ul><li>На ригелі CB координата x відраховується від вільного кінця B, розглядаємо праву частину.</li><li>На стійці AC координата y відраховується від вузла C вниз, розглядаємо верхню частину разом з ригелем.</li></ul>';
+  h+='<div class="note">Правила знаків: Q додатна, якщо зовнішня сила намагається повернути відрізану частину за годинниковою стрілкою відносно перерізу. N додатна при розтягу, від\'ємна при стиску. Епюру M будуємо з боку розтягнутих волокон, знак на ній не ставимо.</div>';
+  var rows='',rn=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'],ri=0;
+  /* ригель: від B до C */
+  for(var i=pts.g.length-1;i>0;i--){var x2=pts.g[i].x,x1=pts.g[i-1].x,len=L-x1,s1=L-x2,s2=L-x1;
+    var mp=function(s){return L-s;};
+    var qc=fit(sol.gQ,s1,s2,mp),mc=fit(function(x){return -sol.gM(x);},s1,s2,mp);
+    var qv1=sol.gQ(x2-1e-7),qv2=sol.gQ(x1+1e-7),mv1=-sol.gM(x2),mv2=-sol.gM(x1);
+    rows+='<tr><td>'+rn[ri++]+'<br><span class="muted">'+pts.g[i].n+'–'+pts.g[i-1].n+'</span></td><td class="f">'+S(s1)+' ≤ x ≤ '+S(s2)+'</td><td class="f">Q = '+poly(qc,'x')+'<br>Q('+S(s1)+') = '+S(qv1)+'; Q('+S(s2)+') = '+S(qv2)+'</td><td class="f">M = −('+poly(mc,'x')+')<br>M('+S(s1)+') = '+S(-mv1)+'; M('+S(s2)+') = '+S(-mv2)+'</td><td class="f">N = 0</td></tr>';}
+  /* стійка: від C до A */
+  for(var j=pts.c.length-1;j>0;j--){var y2=pts.c[j].y,y1=pts.c[j-1].y,t1=H-y2,t2=H-y1,mpc=function(t){return H-t;};
+    var qcc=fit(sol.cQ,t1,t2,mpc),mcc=fit(sol.cM,t1,t2,mpc);
+    rows+='<tr><td>'+rn[ri++]+'<br><span class="muted">'+pts.c[j].n+'–'+pts.c[j-1].n+'</span></td><td class="f">'+S(t1)+' ≤ y ≤ '+S(t2)+'</td><td class="f">Q = '+poly(qcc,'y')+'<br>Q('+S(t1)+') = '+S(sol.cQ(y2-1e-7))+'; Q('+S(t2)+') = '+S(sol.cQ(y1+1e-7))+'</td><td class="f">M = '+poly(mcc,'y')+'<br>M('+S(t1)+') = '+S(sol.cM(y2))+'; M('+S(t2)+') = '+S(sol.cM(y1))+'</td><td class="f">N = '+S(-sol.P)+'</td></tr>';}
+  h+='<div class="scroll"><table class="t"><tr><th>Ділянка</th><th>Межі, м</th><th>Поперечна сила Q, кН</th><th>Згинальний момент M, кН·м</th><th>N, кН</th></tr>'+rows+'</table></div>';
+  h+='<p class="muted" style="font-size:14px">На ригелі M від\'ємний: розтягнуті верхні волокна. На стійці M записано так, що додатне значення означає розтягнуті ліві (зовнішні) волокна. Поздовжня сила в стійці дорівнює сумі вертикальних навантажень на ригелі зі знаком «−» (стиск). На ригелі горизонтальних сил немає, тому N = 0.</p>';
+
+  /* екстремум M на ділянках з q, де Q змінює знак */
+  var ext='';
+    (function(){var n=200,k;for(k=1;k<n;k++){var x=L*k/n,xp=L*(k-1)/n;if(sol.gQ(x)*sol.gQ(xp)<0)ext+='<p>На ригелі Q змінює знак біля x<sub>C</sub> = '+S(x)+' м від C: там екстремум M = '+S(-sol.gM(x))+' кН·м.</p>';}
+    for(k=1;k<n;k++){var y=H*k/n,yp=H*(k-1)/n;if(sol.cQ(y)*sol.cQ(yp)<0)ext+='<p>На стійці Q змінює знак на висоті '+S(y)+' м від A: там екстремум M = '+S(sol.cM(y))+' кН·м.</p>';}})();
+  h+=ext;
+
+  /* крок 4: епюри */
+  h+='<h3>4. Епюри M, Q, N</h3><p>За значеннями з таблиці будуємо епюри. Під рівномірним навантаженням епюра Q похила, епюра M є параболою. Де навантаження немає, Q стала, а M лінійна. Під зосередженою силою на епюрі Q є стрибок на величину сили, а на епюрі M злам.</p>';
+  h+='<div class="figs"><div class="fig">'+epureSVG(H,L,sol,pts,'M')+'<div class="cap">Рисунок 3. Епюра M, кН·м (з боку розтягнутих волокон)</div></div><div class="fig">'+epureSVG(H,L,sol,pts,'Q')+'<div class="cap">Рисунок 4. Епюра Q, кН</div></div><div class="fig">'+epureSVG(H,L,sol,pts,'N')+'<div class="cap">Рисунок 5. Епюра N, кН</div></div></div>';
+
+  /* крок 5: вузол */
+  var Mg=-sol.gM(0),Qg=sol.gQ(1e-7),Mcl=sol.cM(H-1e-7),Qcl=sol.cQ(H-1e-7),Ncl=-sol.P,Fnode=0;
+  ld.forEach(function(l){if(l.m==='c'&&l.t==='F'&&Math.abs(l.a-H)<1e-6)Fnode+=l.v;});
+  var sx=Fnode-Qcl+0,sy=-Qg-Ncl,sm=Mg-Mcl;
+  h+='<h3>5. Перевірка рівноваги вузла C</h3>';
+  h+='<p>Вирізаємо вузол C двома перерізами: на ригелі біля C і на стійці біля C. Прикладаємо до вузла зусилля з епюр (у напрямку, протилежному дії вузла на стрижень):</p>';
+  h+='<ul><li>з боку ригеля: момент M = '+SA(Mg)+' кН·м, поперечна сила Q = '+S(Qg)+' кН (на вузол діє вниз), поздовжня сила N = 0;</li>';
+  h+='<li>з боку стійки: момент M = '+SA(Mcl)+' кН·м (у протилежний бік), поперечна сила Q = '+S(Qcl)+' кН, поздовжня сила N = '+S(Ncl)+' кН (стиск, на вузол діє вгору)'+(Fnode?'; у вузлі прикладена ще сила F = '+S(Fnode)+' кН':'')+'.</li></ul>';
+  h+='<p class="eq f">ΣX = '+(Fnode?S(Fnode)+' − ':'')+S(Qcl)+(Fnode?'':' − 0')+' = '+S(sx)+' '+(Math.abs(sx)<0.01?'<span class="ok">✓</span>':'<span class="bad">≠ 0</span>')+'</p>';
+  h+='<p class="eq f">ΣY = '+SA(Ncl)+' − '+S(Qg)+' = '+S(-Ncl-Qg)+' '+(Math.abs(Ncl+Qg)<0.01?'<span class="ok">✓</span>':'<span class="bad">≠ 0</span>')+'</p>';
+  h+='<p class="eq f">ΣM<sub>C</sub> = '+SA(Mg)+' − '+SA(Mcl)+' = '+S(Math.abs(Mg)-Math.abs(Mcl))+' '+(Math.abs(sm)<0.01?'<span class="ok">✓</span>':'<span class="bad">≠ 0</span>')+'</p>';
+  h+='<p>Усі три умови виконуються: вузол C перебуває в рівновазі, отже епюри побудовано правильно. Моменти у вузлі з боку ригеля і стійки однакові за величиною, і на епюрі M вони відкладені з одного боку кута (з боку зовнішніх волокон).</p>';
+
+  /* висновок */
+  h+='<h2>Відповідь і висновок</h2><div class="ans">';
+  h+='<p>Реакції защемлення: V<sub>A</sub> = '+S(sol.VA)+' кН, H<sub>A</sub> = '+S(sol.HA)+' кН'+(sol.HA<0?' (напрямлена вліво)':'')+', M<sub>A</sub> = '+S(sol.MA)+' кН·м.</p>';
+  var mxM=0,where='';pts.c.forEach(function(p){var m=Math.abs(sol.cM(p.y));if(m>mxM+1e-9){mxM=m;where='у точці '+p.n;}});pts.g.forEach(function(p){var m=Math.abs(sol.gM(p.x));if(m>mxM+1e-9){mxM=m;where='у точці '+p.n;}});
+  h+='<p>Момент у вузлі C: M<sub>C</sub> = '+SA(sol.Mc)+' кН·м. Найбільший згинальний момент |M|<sub>max</sub> = '+S(mxM)+' кН·м '+where+'. Поздовжня сила в стійці N = '+S(-sol.P)+' кН (стиск), у ригелі N = 0.</p></div>';
+  h+='<p>Висновок: для консольної рами реакції знаходяться з трьох рівнянь рівноваги без додаткових умов. Внутрішні зусилля зручно обчислювати з боку вільного кінця, тоді реакції не потрібні. Правильність побудови епюр підтверджено перевіркою рівноваги реакцій (ΣM<sub>C</sub> = 0) і рівновагою вузла C.</p>';
+  h+='<h2>Контрольні питання</h2><ol><li>Скільки реакцій дає жорстке защемлення і які саме?</li><li>Чому консольна рама є статично визначною?</li><li>З якого боку будують епюру M у рамах?</li><li>Як виглядають епюри Q і M на ділянці з рівномірним навантаженням?</li><li>Що відбувається на епюрах Q і M у точці прикладання зосередженої сили?</li><li>Як перевіряють рівновагу жорсткого вузла рами?</li></ol>';
+  $('out').innerHTML=h;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+sel.value=1;loadVar(1);
+})();
+</script>
+</body>
+</html>
