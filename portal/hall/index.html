@@ -2398,7 +2398,8 @@ function petGeo(kind, cb) {
       var s0 = d.clips.idle.s; g.setAttribute('position', new THREE.BufferAttribute(mt[s0].array.slice(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nf3, 3)); g.setAttribute('color', new THREE.BufferAttribute(cf, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
       g.morphAttributes.position = mt;
       if (d.mn) { var mnr = b(d.mn, Int8Array), mm = []; for (f = 0; f < nf; f++) { var na = new Float32Array(n * 3); for (i = 0; i < n * 3; i++) na[i] = mnr[f * n * 3 + i] / 127; mm.push(new THREE.BufferAttribute(na, 3)); } g.morphAttributes.normal = mm; }
-      r = { dog: 1, geo: g, clips: d.clips, nf: nf, h: d.h, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, morphTargets: true, morphNormals: !!d.mn, side: THREE.DoubleSide }) };
+      var CN = Object.keys(d.clips), cmp = {}; CN.forEach(function (a) { cmp[a] = {}; CN.forEach(function (c2) { var fa = d.clips[a].s * n * 3, fb = d.clips[c2].s * n * 3, sm = 0; for (var q = 0; q < n * 3; q += 3) sm += Math.hypot(p[fa + q] - p[fb + q], p[fa + q + 1] - p[fb + q + 1], p[fa + q + 2] - p[fb + q + 2]); cmp[a][c2] = sm / n / k < 0.27; }); });
+      r = { dog: 1, cmp: cmp, geo: g, clips: d.clips, nf: nf, h: d.h, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, morphTargets: true, morphNormals: !!d.mn, side: THREE.DoubleSide }) };
     } else {
       r = { parts: {}, h: d.h, mat: P2.mat ? null : null };
       Object.keys(d.parts).forEach(function (key) { var pd = d.parts[key]; r.parts[key] = { geo: P2.dec(pd), piv: pd.piv }; });
@@ -2427,11 +2428,14 @@ Pet.prototype.build = function (r) {
 };
 Pet.prototype.play = function (name) {
   if (name === this.clip) return;
-  this.prev = { clip: this.clip, t: this.t }; this.clip = name; this.t = 0; this.blend = 0;
+  var from = this.clip, R = this.r; if (from === 'lie' && R && R.clips && R.clips.lie && this.t * R.clips.lie.fps >= R.clips.lie.n - 1) from = 'rest';
+  this.prev = { clip: this.clip, t: this.t }; this.clip = name; this.t = 0; this.blend = 0; this.since = 0;
+  /* кадри деяких анімацій не збігаються між собою: змішування скручує модель, тому перемикаємо одразу */
+  if (R && R.cmp && R.cmp[from] && R.cmp[from][name] === false) { this.prev = null; this.blend = 1; }
 };
 Pet.prototype.tick = function (dt) {
   if (!this.ready) return;
-  this.t += dt * (this.speed || 1); if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.25);
+  this.t += dt * (this.speed || 1); this.since = (this.since || 0) + dt; if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.25);
   if (this.r.dog) this.tickDog(dt); else this.tickProc(dt);
 };
 Pet.prototype.tickDog = function (dt) {
@@ -2576,7 +2580,7 @@ var PETS = (function () {
     }
     if (companionLoc() && loc === cur && cur !== relaxLoc && (dist > 14 || (stuckTot > 3 && dist > 3))) { var np = freeNear(pl2.x, pl2.z); if (np) { pos.x = np.x; pos.z = np.z; vel = 0; stuckTot = 0; detour = null; goal = null; } }
     steer(dt);
-    if (!cmd || cmd.clip === 'run') clip = vel < 0.15 ? 'idle' : vel > (me.clip === 'run' ? 2.4 : 2.9) ? 'run' : 'walk';
+    if (!cmd || cmd.clip === 'run') { var mc = me.clip; clip = mc === 'run' ? (vel < 2.4 ? 'walk' : 'run') : mc === 'walk' ? (vel > 2.9 ? 'run' : vel < 0.12 ? 'idle' : 'walk') : (vel > 2.9 ? 'run' : vel > 0.35 ? 'walk' : 'idle'); if (clip !== mc && (mc === 'idle' || mc === 'walk' || mc === 'run') && (me.since || 0) < 0.35 && !(clip === 'idle' && vel === 0)) clip = mc; }
     if (me.clip !== clip) me.play(clip); me.speed = clip === 'walk' ? Math.max(0.55, Math.min(1.7, vel / 1.2)) : clip === 'run' ? Math.max(0.75, Math.min(1.3, vel / 4)) : 1;
     me.tick(dt); place();
     me.g.visible = true;
