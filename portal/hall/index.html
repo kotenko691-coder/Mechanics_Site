@@ -1152,6 +1152,21 @@ function dark(loc) { return !loc.lit; }
 ROOMX.f2 = 240; ROOMX.meet = 280; ROOMX.prak = 320; ROOMX.arch = 360; ROOMX.build = 400; ROOMX.road = 440;
 var DEFAULT_MEET = '1234';
 function isTeacher() { try { return !!(NET && NET.who && NET.who().owner); } catch (e) { return false; } }
+/* окремі кабінети для груп: у практиці й трьох кабінетах кожна група має свою дошку, телевізор, стенди й голос.
+   Студент іде в кабінет своєї групи, викладач обирає групу на парі в пульті. Переговорна й хол спільні. */
+var SEPROOM = { prak: 1, arch: 1, build: 1, road: 1 };
+function grpSlug(g) {
+  var T = { 'А': 'A', 'Б': 'B', 'В': 'V', 'Г': 'G', 'Ґ': 'G', 'Д': 'D', 'Е': 'E', 'Є': 'E', 'Ж': 'ZH', 'З': 'Z', 'И': 'Y', 'І': 'I', 'Ї': 'I', 'Й': 'I', 'К': 'K', 'Л': 'L', 'М': 'M', 'Н': 'N', 'О': 'O', 'П': 'P', 'Р': 'R', 'С': 'S', 'Т': 'T', 'У': 'U', 'Ф': 'F', 'Х': 'H', 'Ц': 'C', 'Ч': 'CH', 'Ш': 'SH', 'Щ': 'SC', 'Ь': '', 'Ю': 'IU', 'Я': 'IA', 'Ы': 'Y', 'Э': 'E', 'Ё': 'E', 'Ъ': '' };
+  return String(g || '').toUpperCase().split('').map(function (ch) { return T[ch] !== undefined ? T[ch] : ch; }).join('').replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+function myGroup() {
+  if (myGroup.v != null) return myGroup.v;
+  var g = '';
+  try { var P = window.parent !== window && window.parent.PortalHall; if (P && P.who) { var w = P.who(); g = w.owner ? (localStorage.getItem('hall-tgrp') || '') : (w.group || ''); } } catch (e) { g = ''; }
+  return (myGroup.v = String(g).slice(0, 12));
+}
+function grpHide(d) { var mg = grpSlug(myGroup()), dg = grpSlug(d && d.g); return !!(d && SEPROOM[d.l] && mg && dg && mg !== dg); }
+function roomKey(id) { var sl = SEPROOM[id] ? grpSlug(myGroup()) : ''; return sl ? id + '_g' + sl : id; }
 
 function pubLoc(loc, title, back) { loc.pub = true; loc.title = title; loc.back = back; return loc; }
 function walkIn(leaf, cb) {
@@ -1427,7 +1442,7 @@ function wsStation(loc, G, x, zd, seat) {
   act(hl, 'Показати телевізор', function () { if (w.state === 'menu') w.set('tv'); }, { reach: 3 });
   act(hr, 'Показати дошку', function () { if (w.state === 'menu') w.set('board'); }, { reach: 3 });
   act(back, 'Меню екрана', function () { if (w.state === 'tv' || w.state === 'board') w.set('menu'); }, { reach: 3 });
-  w.tick = function (now) { if (w.state === 'tv' && now - w.last > 600) { w.last = now; var ap = window.__tvApis && window.__tvApis[loc.id], fr = !VP.active() && ap && ap.frame && ap.frame(); if (fr) { cx.fillStyle = '#000'; cx.fillRect(0, 0, 640, 340); cx.drawImage(fr, 18, 0, 604, 340); tex.needsUpdate = true; } else draw(VP.active() ? 'Телевізор' : 'Телевізор: поки нічого не показують'); } };
+  w.tick = function (now) { if (w.state === 'tv' && now - w.last > 600) { w.last = now; var ap = window.__tvApis && window.__tvApis[roomKey(loc.id)], fr = !VP.active() && ap && ap.frame && ap.frame(); if (fr) { cx.fillStyle = '#000'; cx.fillRect(0, 0, 640, 340); cx.drawImage(fr, 18, 0, 604, 340); tex.needsUpdate = true; } else draw(VP.active() ? 'Телевізор' : 'Телевізор: поки нічого не показують'); } };
   w.set('off'); WSS.push(w); return w;
 }
 updaters.push(function () {
@@ -2039,7 +2054,7 @@ function console_(loc, wi, lx, w) {
       setKind(cur2 === a ? 'rods' : cur2 === b ? 'cg' : 'beam');
       toast(cur2.kind === 'beam' ? 'Стенд: двоопорна балка.' : cur2.kind === 'cg' ? 'Стенд: центр ваги плоскої фігури.' : 'Стенд: реакції в стержнях.', 2600);
     }, { reach: 6 });
-    SWS.push({ key: 'ps_' + L.id + '_sw', get: function () { return cur2.kind; }, set: setKind, last: 'beam' });
+    SWS.push({ key: 'ps_' + roomKey(L.id) + '_sw', get: function () { return cur2.kind; }, set: setKind, last: 'beam' });
     return { a: a, b: b, c: c3 };
   }
   ['arch', 'build', 'road'].forEach(function (id) { var L = LOC[id]; standSwitch(L, -L.W / 2 + 0.4, -1.2, PI / 2); });
@@ -2058,7 +2073,7 @@ function console_(loc, wi, lx, w) {
 
   /* ---------- синхронізація стендів між гравцями (tv/ps_*) ---------- */
   var psInit = false, psLast = 0;
-  function stKey(st) { return 'ps_' + (st.loc.id || 'hall') + '_' + st.kind + '_' + st.i; }
+  function stKey(st) { return 'ps_' + roomKey(st.loc.id || 'hall') + '_' + st.kind + '_' + st.i; }
   function stPack(st) {
     var S = {}; Object.keys(st.S).forEach(function (k) { if (k !== 'ans') S[k] = st.S[k]; }); if (st.bot) S.ans = st.S.ans;
     return JSON.stringify({ S: S, c: st.checked ? 1 : 0, ok: st.ok ? 1 : 0, an: st.anim || null, b: st.bot ? 1 : 0 });
@@ -3855,6 +3870,9 @@ updaters.push(function (s) {
   ];
   var NAMES = {}; PLAN.forEach(function (fl) { fl[1].forEach(function (p) { NAMES[p[0]] = p[1].replace(/ \(.*\)$/, ''); }); });
   function last() { try { return localStorage.getItem('hall-lastcab') || ''; } catch (e) { return ''; } }
+  /* мій кабінет: за першою літерою групи (Б будівельники, А архітектори, Д дорожники), інакше останній відвіданий */
+  var GCAB = { 'Б': 'build', 'B': 'build', 'А': 'arch', 'A': 'arch', 'Д': 'road', 'D': 'road' };
+  function myCab() { var c = String(myGroup() || '').trim().toUpperCase().charAt(0); return GCAB[c] || last(); }
   updaters.push(function () { if (cur && CLS[cur.id] && cur.id !== nav.seen) { nav.seen = cur.id; try { localStorage.setItem('hall-lastcab', cur.id); } catch (e) {} } });
   function go(id) {
     if (!LOC[id]) { toast('Це місце ще завантажується.'); return; }
@@ -3872,7 +3890,7 @@ updaters.push(function (s) {
     if (busy) return;
     if (window.__noWalk) { toast('Спочатку покладіть зброю.'); return; }
     if (inRoom()) { toast('Щоб вийти з квест-кімнати, натисніть ← угорі.'); return; }
-    var h = '<h3>Куди йти</h3><p class="muted">Торкніться місця, і ви одразу там опинитесь.</p>', lc = last();
+    var h = '<h3>Куди йти</h3><p class="muted">Торкніться місця, і ви одразу там опинитесь.</p>', lc = myCab();
     if (lc && NAMES[lc] && !(cur && cur.id === lc)) h += '<button type="button" class="main" data-go="' + lc + '" style="display:block;width:100%;text-align:left">Мій кабінет: ' + esc(NAMES[lc]) + '</button>';
     PLAN.forEach(function (fl) {
       h += '<p class="muted" style="margin:12px 0 4px">' + esc(fl[0]) + '</p>';
@@ -3889,6 +3907,14 @@ updaters.push(function (s) {
     });
   }
   window.__navOpen = nav;
+  window.__navName = function (id) { return NAMES[id] || ''; };
+  window.__navGo = function (id) {
+    if (busy) return;
+    if (window.__noWalk) { toast('Спочатку покладіть зброю.'); return; }
+    if (inRoom()) { toast('Щоб вийти з квест-кімнати, натисніть ← угорі.'); return; }
+    if (modalOpen) closeModal();
+    go(id);
+  };
 
   /* ====== ПРИВІТАННЯ: коротка довідка під час першого входу ====== */
   function hello(force) {
@@ -3914,11 +3940,16 @@ updaters.push(function (s) {
     if (busy || !isTeacher()) return;
     var gh = (window.__pres && window.__pres.ghosts) || {}, hands = [], n = 0;
     Object.keys(gh).forEach(function (k) { var u = gh[k].userData; if (!cur || u.loc !== cur.id) return; n++; if (u.hd && (u.e | 0) === 4) hands.push(u.name || 'студент'); });
-    var tv = window.__tvApis && cur && window.__tvApis[cur.id];
+    var tv = window.__tvApis && cur && window.__tvApis[roomKey(cur.id)];
     var h = '<h3>Пульт викладача</h3><p class="muted">' + esc(cur && cur.title || 'Хол') + ' · поруч: ' + n + '</p>';
     if (hands.length) h += '<p><b style="color:#e8a020">Піднята рука:</b> ' + esc(hands.join(', ')) + '</p>';
     h += tv ? '<button type="button" class="main" id="tpv" style="display:block;width:100%;text-align:left">Телевізор: тема з сайту, відео, лекція робота</button>' : '<p class="muted">Телевізор є в переговорній і в кабінетах. Перейдіть туди через «Куди йти».</p>';
     if (window.__permHere) h += '<button type="button" id="tpm" style="display:block;width:100%;text-align:left">Мікрофони студентів: кому дати слово</button>';
+    var mg = myGroup(), sepHere = cur && SEPROOM[cur.id];
+    h += '<button type="button" id="tpg" style="display:block;width:100%;text-align:left">Група на парі: ' + esc(mg || 'не обрана') + (sepHere && !mg ? ' (студенти зараз у кабінетах своїх груп)' : '') + '</button>';
+    h += '<button type="button" id="tpl" style="display:block;width:100%;text-align:left">Хто на парі тут: ' + roll(true).length + '</button>';
+    h += '<button type="button" id="tpc" style="display:block;width:100%;text-align:left">' + (mg ? 'Покликати групу ' + esc(mg) + ' сюди' : 'Покликати всіх сюди') + '</button>';
+    h += '<button type="button" id="tpa" style="display:block;width:100%;text-align:left">' + (mg ? 'Оголошення для групи ' + esc(mg) : 'Оголошення для всіх') + '</button>';
     h += '<button type="button" id="tpj" style="display:block;width:100%;text-align:left">Хто заходив у хол</button>';
     if (window.__botsHere) h += '<button type="button" id="tpb" style="display:block;width:100%;text-align:left">' + (window.__botsOn && window.__botsOn() ? 'Вимкнути тест навантаження' : 'Тест навантаження: 15 ботів (бачите лише ви)') + '</button>';
     var b = modal(h);
@@ -3927,8 +3958,70 @@ updaters.push(function (s) {
     on('#tpm', function () { if (window.__permOpen) window.__permOpen(); });
     on('#tpj', function () { if (window.__joinlogShow) window.__joinlogShow(); else toast('Журнал ще завантажується, спробуйте за мить.'); });
     on('#tpb', function () { if (window.__botsToggle) window.__botsToggle(); });
+    on('#tpg', groupPick);
+    on('#tpl', rollShow);
+    on('#tpc', function () {
+      if (!cur) return;
+      if (!window.__sysSend || !window.__sysSend('\u0001c:' + cur.id)) { toast('Зв’язок ще не готовий, спробуйте за мить.'); return; }
+      toast('Запрошення надіслано. Студенти в холі побачать кнопку «Перейти».', 4000);
+    });
+    on('#tpa', announce);
   }
   window.__teachOpen = teach;
+  function backBtn(b) { var x = b.querySelector('#tpback'); if (x) x.addEventListener('click', function () { closeModal(); teach(); }); }
+  /* група на парі: від неї залежить, у чий кабінет іде викладач (дошка, телевізор, голос) */
+  function groupPick() {
+    var gh = (window.__pres && window.__pres.ghosts) || {}, seen = {}, list = [], mg = myGroup();
+    Object.keys(gh).forEach(function (k) { var g0 = String(gh[k].userData.sub || '').trim(); if (g0 && !gh[k].userData.r) seen[g0] = 1; });
+    ['Б-21', 'Б-31'].forEach(function (g0) { seen[g0] = 1; }); if (mg) seen[mg] = 1;
+    list = Object.keys(seen).sort(function (a, c) { return a.localeCompare(c, 'uk'); });
+    var h = '<h3>Група на парі</h3><p class="muted">У практиці й кабінетах кожна група має свою дошку, телевізор і голос. Оберіть групу, з якою зараз пара: ви підете в її кабінет. Хол перезавантажиться, і ви лишитесь на тому ж місці.</p>';
+    list.forEach(function (g0) { h += '<button type="button" data-g="' + esc(g0) + '" style="display:block;width:100%;text-align:left"' + (g0 === mg ? ' class="main"' : '') + '>' + esc(g0) + (g0 === mg ? ' · зараз' : '') + '</button>'; });
+    h += '<button type="button" data-g="" style="display:block;width:100%;text-align:left">Не обирати (ваш спільний кабінет, студенти вас бачать, але дошка в них своя)</button><button type="button" id="tpback">Назад до пульта</button>';
+    var b = modal(h); backBtn(b);
+    b.addEventListener('click', function (e) {
+      var t = e.target.closest('button[data-g]'); if (!t) return; var g0 = t.getAttribute('data-g');
+      if (g0 === mg) { closeModal(); return; }
+      try { if (g0) localStorage.setItem('hall-tgrp', g0); else localStorage.removeItem('hall-tgrp'); if (cur && !inRoom()) sessionStorage.setItem('hall-resume', JSON.stringify({ id: cur.id, x: camera.position.x, z: camera.position.z, yaw: yaw, pitch: pitch, t: Date.now() })); } catch (er) {}
+      b.innerHTML = '<p>Переходимо в кабінет групи ' + esc(g0 || 'без групи') + '…</p>';
+      setTimeout(function () { location.reload(); }, 150);
+    });
+  }
+  /* хто на парі: усі в цьому кабінеті, крім викладачів і ботів, за групою й прізвищем */
+  function roll(raw) {
+    var gh = (window.__pres && window.__pres.ghosts) || {}, rows = [];
+    Object.keys(gh).forEach(function (k) { if (k.indexOf('npc_') === 0) return; var u = gh[k].userData; if (!cur || u.loc !== cur.id || u.r) return; rows.push({ n: String(u.name || 'Гість'), g: String(u.sub || '') }); });
+    rows.sort(function (a, c) { return a.g.localeCompare(c.g, 'uk') || a.n.localeCompare(c.n, 'uk'); });
+    return rows;
+  }
+  function rollShow() {
+    var rows = roll(), d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+    var head = 'Присутні: ' + (cur && cur.title || 'Хол') + ', ' + p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    var text = head + '\n' + rows.map(function (r, i) { return (i + 1) + '. ' + r.n + (r.g ? ' (' + r.g + ')' : ''); }).join('\n');
+    var h = '<h3>Хто на парі</h3><p class="muted">' + esc(head) + ' · усього ' + rows.length + '</p>';
+    h += rows.length ? '<ol style="max-height:45vh;overflow:auto;margin:6px 0;padding-left:26px;font-size:16px">' + rows.map(function (r) { return '<li>' + esc(r.n) + (r.g ? ' <span class="muted">' + esc(r.g) + '</span>' : '') + '</li>'; }).join('') + '</ol>' : '<p class="muted">У цьому кабінеті, крім вас, нікого немає.</p>';
+    h += (rows.length ? '<button type="button" class="main" id="rlc">Скопіювати список</button>' : '') + '<button type="button" id="tpback">Назад до пульта</button>';
+    var b = modal(h); backBtn(b);
+    var c = b.querySelector('#rlc'); if (c) c.addEventListener('click', function () {
+      function fallback() { var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } document.body.removeChild(ta); toast(ok ? 'Список скопійовано. Вставте його в журнал або повідомлення.' : 'Не вдалося скопіювати. Виділіть список вручну.', 3500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('Список скопійовано. Вставте його в журнал або повідомлення.', 3500); }, fallback); else fallback();
+    });
+  }
+  function announce() {
+    var mg = myGroup();
+    var b = modal('<h3>' + (mg ? 'Оголошення для групи ' + esc(mg) : 'Оголошення для всіх') + '</h3><p class="muted">Усі, хто зараз у 3D-холі' + (mg ? ' з цієї групи' : '') + ', побачать його вгорі екрана, де б вони не були.</p>' +
+      '<input id="ann" maxlength="96" placeholder="Наприклад: через 5 хвилин усі в кабінет будівельників" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;font-family:inherit;background:#1a120a;color:#f2e2c0;border:1px solid #8a7347">' +
+      '<button type="button" class="main" id="ans" style="margin-top:10px">Надіслати</button><button type="button" id="tpback">Назад до пульта</button>');
+    backBtn(b);
+    var inp = b.querySelector('#ann'); inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go2(); });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
+    function go2() {
+      var t = inp.value.replace(/\s+/g, ' ').trim().slice(0, 96); if (!t) { inp.focus(); return; }
+      if (!window.__sysSend || !window.__sysSend('\u0001a:' + t)) { toast('Зв’язок ще не готовий, спробуйте за мить.'); return; }
+      closeModal(); toast('Оголошення надіслано.', 2600);
+    }
+    b.querySelector('#ans').addEventListener('click', go2);
+  }
 
   /* ====== ТОЧКА В ЦЕНТРІ ЕКРАНА (лише на комп'ютері): куди діє клавіша E ====== */
   var fine = matchMedia && matchMedia('(pointer:fine)').matches;
@@ -4427,6 +4520,48 @@ function poseStatic(u, e, ts) {
   function load(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   var ghosts = {}, myRef = null, uid = null, offset = 0, lastSent = 0, last = { x: 1e9, z: 1e9, y: 1e9 };
   var seenMt = {}, me = { m: null, mt: 0 }, chatOn = false, lastChat = 0, logEl = $('clog');
+  /* ghost of another group in a group classroom: kept in a separate place, so seats, voice, hands and lists ignore it */
+  function effLoc(d) { return (d.l || 'hall') + (grpHide(d) ? '~' : ''); }
+  /* на телефоні чат згорнутий у кнопку «Чат» і не заважає роззиратися пальцем */
+  var chatOpen = false, unread = 0, cbtn = null;
+  if (COARSE) {
+    cbtn = document.createElement('button'); cbtn.type = 'button'; cbtn.id = 'cbtn';
+    cbtn.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:6;display:none;align-items:center;gap:6px;padding:9px 14px;font:15px Georgia,serif;background:rgba(20,14,8,.9);color:#f2e2c0;border:1px solid #8a7347;cursor:pointer';
+    document.body.appendChild(cbtn);
+    var cx = document.createElement('button'); cx.type = 'button'; cx.id = 'cclose'; cx.textContent = '×'; cx.title = 'Згорнути чат';
+    cx.style.cssText = 'padding:6px 12px;font:18px Georgia,serif;background:#241a10;color:#f2e2c0;border:1px solid #8a7347;cursor:pointer';
+    $('crow').appendChild(cx);
+    cbtn.addEventListener('click', function () { chatOpen = true; unread = 0; badge(); });
+    cx.addEventListener('click', function () { chatOpen = false; try { $('cin').blur(); } catch (e) {} });
+  }
+  function badge() { if (cbtn) cbtn.innerHTML = 'Чат' + (unread ? ' <b style="background:#c0392b;color:#fff;border-radius:10px;padding:0 7px;font-size:13px">' + (unread > 9 ? '9+' : unread) + '</b>' : ''); }
+  badge();
+  function chatBadge() { if (cbtn && !chatOpen) { unread++; badge(); } }
+  window.__chatState = function () { return { open: chatOpen, unread: unread, coarse: COARSE }; };
+  /* виклик і оголошення викладача приходять тим самим полем, що й чат, з позначкою на початку */
+  function banner(id, html, ms) {
+    var el = document.getElementById(id);
+    if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(520px,92vw);box-sizing:border-box;z-index:12;background:rgba(20,14,8,.96);border:2px solid #b08d3c;padding:12px 14px;color:#f2e2c0;font:17px Georgia,serif;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.6)'; document.body.appendChild(el); }
+    el.innerHTML = html; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, ms);
+    return el;
+  }
+  function escH(t) { return String(t).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function sysMsg(d, sm) {
+    if (isTeacher()) return;
+    var mg = grpSlug(myGroup()), dg = grpSlug(d.g); if (mg && dg && mg !== dg) return;
+    var typ = sm.charAt(1), body = sm.slice(3), who = String(d.n || 'Викладач').slice(0, 40);
+    if (typ === 'c') {
+      if (!body || (cur && cur.id === body)) return;
+      var nm = (window.__navName && window.__navName(body)) || 'кабінет';
+      var el = banner('callb', '<div><b>' + escH(who) + '</b> кличе вас: ' + escH(nm) + '</div><div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" class="main" id="callgo">Перейти</button><button type="button" id="calllater">Пізніше</button></div>', 30000);
+      el.querySelector('#callgo').addEventListener('click', function () { el.style.display = 'none'; if (window.__navGo) window.__navGo(body); });
+      el.querySelector('#calllater').addEventListener('click', function () { el.style.display = 'none'; });
+    } else if (typ === 'a' && body) {
+      var ea = banner('annb', '<div style="font-size:14px;color:#c9b88a">Оголошення: ' + escH(who) + '</div><div style="font-size:19px;margin-top:4px">' + escH(body) + '</div><button type="button" id="annx" style="margin-top:8px">Зрозуміло</button>', 15000);
+      ea.querySelector('#annx').addEventListener('click', function () { ea.style.display = 'none'; });
+      logMsg(who, body); chatBadge();
+    }
+  }
 
   function labelTex(name, sub) {
     var c = document.createElement('canvas'); c.width = 512; c.height = 128; var x = c.getContext('2d');
@@ -4456,8 +4591,8 @@ function poseStatic(u, e, ts) {
   function makeGhost(id, d) {
     var g = makeFigure({ s: d.s, c: d.c == null ? (id.charCodeAt(0) + id.charCodeAt(id.length - 1)) % SHIRTS.length : d.c, h: d.h == null ? id.charCodeAt(1) % HAIRS.length : d.h, k: d.k, r: d.r | 0 });
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(d.n, d.g || ''), transparent: true, depthTest: false })); sp.scale.set(0.75, 0.1875, 1); sp.position.y = 2.05; sp.renderOrder = 10; g.add(sp);
-    Object.assign(g.userData, { loc: d.l || 'hall', e: d.e | 0, tx: d.x, tz: d.z, ty: d.y, name: d.n, sub: d.g || '', key: [d.s, d.c, d.h, d.k, d.l, d.r | 0].join(), ph: 0, amp: 0 });
-    g.position.set(d.x, 0, d.z); g.rotation.y = d.y; (LOC[d.l] || HALL).group.add(g); return g;
+    Object.assign(g.userData, { loc: effLoc(d), r: d.r | 0, e: d.e | 0, tx: d.x, tz: d.z, ty: d.y, name: d.n, sub: d.g || '', key: [d.s, d.c, d.h, d.k, effLoc(d), d.r | 0].join(), ph: 0, amp: 0 });
+    g.position.set(d.x, 0, d.z); g.rotation.y = d.y; g.visible = !grpHide(d); (LOC[d.l] || HALL).group.add(g); return g;
   }
   function logMsg(who, text, mine) {
     var el = document.createElement('div'); el.style.cssText = 'background:rgba(10,7,4,.68);padding:3px 8px;margin-top:3px;font-size:14px;color:' + (mine ? '#a5d6a7' : '#f2e2c0') + ';transition:opacity 1s;word-break:break-word';
@@ -4471,14 +4606,15 @@ function poseStatic(u, e, ts) {
       if (id === uid) return; var d = v[id];
       if (!d || now - d.t > 25000) return; seen[id] = 1;
       var g = ghosts[id];
-      if (!g || g.userData.name !== d.n || g.userData.sub !== (d.g || '') || g.userData.key !== [d.s, d.c, d.h, d.k, d.l, d.r | 0].join()) { if (g && g.parent) g.parent.remove(g); if (Object.keys(ghosts).length > 40) return; g = ghosts[id] = makeGhost(id, d); }
+      if (!g || g.userData.name !== d.n || g.userData.sub !== (d.g || '') || g.userData.key !== [d.s, d.c, d.h, d.k, effLoc(d), d.r | 0].join()) { if (g && g.parent) g.parent.remove(g); if (Object.keys(ghosts).length > 40) return; g = ghosts[id] = makeGhost(id, d); }
       g.userData.tx = d.x; g.userData.tz = d.z; g.userData.ty = d.y; g.userData.e = d.e | 0; g.userData.mic = d.v | 0; g.userData.hd = d.hd | 0; g.userData.cp = d.cp | 0; g.userData.dk = d.dk | 0; g.userData.tb = d.tb | 0; g.userData.mj = d.mj || 0; g.userData.mp = d.mp | 0; g.userData.mpt = d.mpt || 0; g.userData.pt = typeof d.pt === 'string' ? d.pt.slice(0, 40) : '';
-      if (d.m && d.mt && d.mt > (seenMt[id] || 0)) { if ((seenMt[id] !== undefined || now - d.mt < 20000) && (d.l || 'hall') === (cur && cur.id)) { say(g, String(d.m)); logMsg(d.n, String(d.m)); } seenMt[id] = d.mt; } else if (seenMt[id] === undefined) seenMt[id] = d.mt || 0;
+      if (d.m && d.mt && d.mt > (seenMt[id] || 0)) { var fresh = seenMt[id] !== undefined || now - d.mt < 20000, sm = String(d.m); if (sm.charCodeAt(0) === 1) { if (fresh && (d.r | 0) === 1 && now - d.mt < 60000) sysMsg(d, sm); } else if (fresh && g.userData.loc === (cur && cur.id)) { say(g, sm); logMsg(d.n, sm); chatBadge(); } seenMt[id] = d.mt; } else if (seenMt[id] === undefined) seenMt[id] = d.mt || 0;
     });
     Object.keys(ghosts).forEach(function (id) { if (id.indexOf('npc_') === 0) return; if (!seen[id]) { if (ghosts[id].parent) ghosts[id].parent.remove(ghosts[id]); delete ghosts[id]; } });
   }
   function angDiff(a, b) { var d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; }
 
+  var sepTip = {};
   window.__pres = { onData: onData, ghosts: ghosts };
   window.__seatTaken = function (x, z) { return Object.keys(ghosts).some(function (id) { var u = ghosts[id].userData; var gp = ghosts[id].parent ? ghosts[id].parent.position : { x: 0, z: 0 }; return u.e === 4 && u.loc === cur.id && Math.hypot(ghosts[id].position.x + gp.x - x, ghosts[id].position.z + gp.z - z) < 0.5; }); };
   Promise.all([load(V + 'firebase-app-compat.js'), load(V + 'firebase-auth-compat.js'), load(V + 'firebase-database-compat.js')]).then(function () {
@@ -4500,7 +4636,7 @@ function poseStatic(u, e, ts) {
         var esc = function (s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); };
         var tm = function (ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
         var head = '<h3>Хто заходив</h3><p class="muted">Дата: <input type="date" id="jld" value="' + day + '" style="padding:6px;font-size:16px;background:#1a120a;color:#f2e2c0;border:1px solid #8a7347"></p>';
-        var nowH = (function () { var gh = window.__pres && window.__pres.ghosts || {}, ids = Object.keys(gh); if (!ids.length) return '<p class="muted">Зараз у грі, крім вас, нікого немає.</p>'; var LN = { hall: 'хол', prak: 'практика', arch: 'кабінет архітекторів', build: 'кабінет будівельників', road: 'кабінет дорожників' }; return '<p style="margin:6px 0 2px"><b>Зараз у грі (' + ids.length + '):</b></p><div style="max-height:18vh;overflow:auto;font-size:15px">' + ids.map(function (id) { var u = gh[id].userData; return '<div>' + esc(u.name || 'Гість') + (u.sub ? ' <span class="muted">' + esc(u.sub) + '</span>' : '') + ' <span class="muted">— ' + esc(LN[u.loc] || u.loc || 'хол') + '</span></div>'; }).join('') + '</div>'; })();
+        var nowH = (function () { var gh = window.__pres && window.__pres.ghosts || {}, ids = Object.keys(gh); if (!ids.length) return '<p class="muted">Зараз у грі, крім вас, нікого немає.</p>'; var LN = { hall: 'хол', prak: 'практика', arch: 'кабінет архітекторів', build: 'кабінет будівельників', road: 'кабінет дорожників' }; return '<p style="margin:6px 0 2px"><b>Зараз у грі (' + ids.length + '):</b></p><div style="max-height:18vh;overflow:auto;font-size:15px">' + ids.map(function (id) { var u = gh[id].userData; var ul = String(u.loc || 'hall').replace('~', ''); return '<div>' + esc(u.name || 'Гість') + (u.sub ? ' <span class="muted">' + esc(u.sub) + '</span>' : '') + ' <span class="muted">— ' + esc(LN[ul] || ul) + '</span></div>'; }).join('') + '</div>'; })();
         head += nowH;
         var b = modal(head + '<p class="muted">Завантажуємо…</p>');
         b.querySelector('#jld').addEventListener('change', function () { if (this.value) window.__joinlogShow(this.value); });
@@ -4527,7 +4663,7 @@ function poseStatic(u, e, ts) {
       var p = camera.position, nowMs = Date.now(), moved = Math.abs(p.x - last.x) > 0.05 || Math.abs(p.z - last.z) > 0.05 || Math.abs(yaw - last.y) > 0.08 || (window.__ptStr || '') !== (last.pt || '') || (window.__hand | 0) !== (last.hd | 0) || (window.__tbH | 0) !== (last.tb | 0) || (window.__cupK | 0) !== (last.cp | 0) || (window.__cupD | 0) !== (last.dk | 0) || (window.__mj || 0) !== (last.mj || 0) || (window.__mpt || 0) !== (last.mpt || 0);
       if (!force && !moved && nowMs - lastSent < 8000) return;
       lastSent = nowMs; last = { x: p.x, z: p.z, y: yaw, pt: window.__ptStr || '', tb: window.__tbH | 0, hd: window.__hand | 0, cp: window.__cupK | 0, dk: window.__cupD | 0, mj: window.__mj || 0, mpt: window.__mpt || 0 };
-      var rec = { n: w.name, g: w.group, s: AV.s, c: AV.c, h: AV.h, k: AV.k, e: EMO, r: isTeacher() ? 1 : 0, l: cur.id, v: (window.__micOn ? 1 : 0), x: Math.round((p.x - cur.group.position.x) * 100) / 100, z: Math.round((p.z - cur.group.position.z) * 100) / 100, y: Math.round(yaw * 100) / 100, t: firebase.database.ServerValue.TIMESTAMP };
+      var rec = { n: w.name, g: (isTeacher() && myGroup()) || w.group, s: AV.s, c: AV.c, h: AV.h, k: AV.k, e: EMO, r: isTeacher() ? 1 : 0, l: cur.id, v: (window.__micOn ? 1 : 0), x: Math.round((p.x - cur.group.position.x) * 100) / 100, z: Math.round((p.z - cur.group.position.z) * 100) / 100, y: Math.round(yaw * 100) / 100, t: firebase.database.ServerValue.TIMESTAMP };
       if (window.__ptStr) rec.pt = window.__ptStr;
       if (window.__tbH) rec.tb = 1;
       if (window.__mj) { rec.mj = window.__mj; rec.mp = window.__mp | 0; rec.mpt = window.__mpt || 0; }
@@ -4542,12 +4678,20 @@ function poseStatic(u, e, ts) {
       var inp = $('cin'), t = inp.value.replace(/\s+/g, ' ').trim().slice(0, 100); if (!t || Date.now() - lastChat < 1200) return;
       lastChat = Date.now(); inp.value = ''; me.m = t; me.mt = Date.now() + offset; logMsg('Ви', t, true); send(true);
     }
+    window.__sysSend = function (t) { me.m = String(t).slice(0, 100); me.mt = Date.now() + offset; send(true); return true; };
     $('csend').addEventListener('click', sendChat);
     $('cin').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') sendChat(); else if (e.key === 'Escape') this.blur(); });
     chatOn = true;
     updaters.push(function (s, dt) {
       dt = dt || 0.016; var k = Math.min(1, dt * 6), nowMs = Date.now();
-      $('chat').style.display = (chatOn && !inRoom() && !modalOpen) ? 'block' : 'none';
+      var chV = chatOn && !inRoom() && !modalOpen;
+      $('chat').style.display = (chV && (!COARSE || chatOpen)) ? 'block' : 'none';
+      if (cbtn) cbtn.style.display = (chV && !chatOpen) ? 'flex' : 'none';
+      /* викладач без обраної групи заходить у кабінет, де студенти своїх груп: одна підказка */
+      if (isTeacher() && !myGroup() && cur && SEPROOM[cur.id] && !sepTip[cur.id] && nowMs - (sepTip.t || 0) > 2000) {
+        sepTip.t = nowMs;
+        if (Object.keys(ghosts).some(function (id) { var u = ghosts[id].userData; return u.loc === cur.id && u.sub && !u.r; })) { sepTip[cur.id] = 1; toast('Студенти тут у кабінеті своєї групи. Щоб бачити їхню дошку й телевізор, оберіть групу на парі в пульті викладача.', 7000); }
+      }
       Object.keys(ghosts).forEach(function (id) {
         var g = ghosts[id], u = g.userData, ox = g.position.x, oz = g.position.z;
         g.position.x += (u.tx - g.position.x) * k; g.position.z += (u.tz - g.position.z) * k; g.rotation.y += angDiff(g.rotation.y, u.ty) * k;
@@ -4789,7 +4933,7 @@ var VP = (function () {
     if (st.h) return lpUnpack(st.h, st.z).then(wrap, fallback);
     if (st.hn) {
       var fx = fbx(); if (!fx) return fallback();
-      var ps = [], i; for (i = 0; i < st.hn; i++) ps.push(fx.db.ref('tv/' + st.room + '_h' + i).once('value').then(function (sn) { var v = sn.val(); if (!v || typeof v.c !== 'string') throw new Error('nochunk'); return v.c; }));
+      var ps = [], i; for (i = 0; i < st.hn; i++) ps.push(fx.db.ref('tv/' + roomKey(st.room) + '_h' + i).once('value').then(function (sn) { var v = sn.val(); if (!v || typeof v.c !== 'string') throw new Error('nochunk'); return v.c; }));
       return Promise.all(ps).then(function (a) { return lpUnpack(a.join(''), st.z); }).then(wrap, fallback);
     }
     return lpGet(lid);
@@ -4808,7 +4952,7 @@ var VP = (function () {
       });
       ifr.srcdoc = html; f.appendChild(ifr); msg.style.display = 'none';
     }, function () { msg.textContent = 'Тема недоступна для вашої групи.'; });
-    var fx = fbx(); if (!fx) return; var n = 0, t0 = Date.now(); evRef = fx.db.ref('tv/' + st.room + '_ev');
+    var fx = fbx(); if (!fx) return; var n = 0, t0 = Date.now(); evRef = fx.db.ref('tv/' + roomKey(st.room) + '_ev');
     if (ctl) { lpSend = function (o) { n++; evRef.set({ d: 'e', ev: JSON.stringify(o), t: Date.now(), n: n }).catch(function () {}); }; }
     else { evCb = function (sn) { var v = sn.val(); if (!v || !v.ev || v.t < t0 - 1500) return; try { lpApply(JSON.parse(v.ev)); } catch (e) { /* ігноруємо */ } }; evRef.on('value', evCb); }
   }
@@ -4844,7 +4988,7 @@ var VP = (function () {
   }
   function publish(st, play, pos) {
     var f = fbx(); if (!f || !st.room) return; lastPub = { play: play, pos: pos, at: Date.now() };
-    f.db.ref('tv/' + st.room).update({ st: play ? 'play' : 'pause', pos: Math.round(pos * 10) / 10, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+    f.db.ref('tv/' + roomKey(st.room)).update({ st: play ? 'play' : 'pause', pos: Math.round(pos * 10) / 10, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
   }
 
   var pbig = null;
@@ -5115,7 +5259,7 @@ window.__RB = RB;
 (function () {
   function fb() { return window.__fb || null; }
   function makeBoard(CFG) {
-  var MEET = CFG.loc, KEY = CFG.key, SEP = !!CFG.sep;
+  var MEET = CFG.loc, RID = CFG.key, KEY = roomKey(CFG.key), SEP = !!CFG.sep;
   var BW = 1500, BH = 600, BG = '#f4f1e8';
   var master = document.createElement('canvas'); master.width = BW; master.height = BH; var mx = master.getContext('2d');
   var btex = new THREE.CanvasTexture(master); btex.anisotropy = Math.max(ANISO, 4); (window.__boardTex = window.__boardTex || {})[CFG.key] = btex;
@@ -6289,7 +6433,7 @@ window.__RB = RB;
     var rbs = signPlane(['Викладач-робот'], 1.5, 0.3, { bg: '#17110b', fg: '#9fe6b0', px: 72 }); rbs.position.set(3.0, 2.25, -5.0); rbs.rotation.y = 0; MEET.group.add(rbs); rbf.userData.sign = rbs;
     obs(MEET, 3.0, -5.0, 0.5, 0.5); RB.attach(KEY, MEET, rbf);
   }
-  (function () { var arr = SEP ? tvPlanes : [plane]; arr.forEach(function (q) { q.userData.hs = SEP ? [1.35 * (q.userData.k || 1), 0.76 * (q.userData.k || 1)] : [3, 1.2]; }); VP.screens(KEY, arr); })();
+  (function () { var arr = SEP ? tvPlanes : [plane]; arr.forEach(function (q) { q.userData.hs = SEP ? [1.35 * (q.userData.k || 1), 0.76 * (q.userData.k || 1)] : [3, 1.2]; }); VP.screens(RID, arr); })();
 
   /* повноекранне вікно малювання: усе поза дошкою заблоковано */
   var COLS = ['#111111', '#1f4fd8', '#c62828', '#2e7d32', '#e08a00'], color = COLS[0], width = 4, eraser = false, penSeen = false, drawing = null;
@@ -6395,7 +6539,7 @@ window.__RB = RB;
   function tvLecPart(lid, part, ttl) {
     var f = fb(), who = NET && NET.who ? NET.who().name : 'Викладач', rec = { d: 'l', k: 'lp', lid: String(lid), vid: lid + '|' + part, ti: String(ttl).slice(0, 120), by: who, u: f ? f.uid : 'local', t: Date.now() };
     var chunks = [], go = function () {
-      myPages = null; myPdf = null; tvState = rec; lecSeen = rec.t; showTv(); VP.set(KEY, tvState);
+      myPages = null; myPdf = null; tvState = rec; lecSeen = rec.t; showTv(); VP.set(RID, tvState);
       if (!f) return; var r = f.db.ref('tv/' + KEY); r.onDisconnect().remove().catch(function () {});
       var put = function () { r.set(rec).catch(function (e) { toast('Телевізор: ' + (e && e.code || 'помилка'), 4500); }); };
       if (!chunks.length) { put(); return; }
@@ -6529,7 +6673,7 @@ window.__RB = RB;
       box.addEventListener('click', function (e) { var t = e.target.closest('button[data-id]'); if (!t) return; var lid = t.getAttribute('data-id'), ttl = t.getAttribute('data-t'); if (mode === 'robot') robotStart(lid, ttl); else partPicker(lid, ttl); });
     }, function () { if (modalOpen) modal('<h3>Тема на телевізор</h3><p class="muted">Не вдалося завантажити список.</p>'); });
   }
-  function tvOff() { tvState = null; myPages = null; myPdf = null; showTv(); VP.set(KEY, null); var f = fb(); if (f) f.db.ref('tv/' + KEY).remove().catch(function () {}); }
+  function tvOff() { tvState = null; myPages = null; myPdf = null; showTv(); VP.set(RID, null); var f = fb(); if (f) f.db.ref('tv/' + KEY).remove().catch(function () {}); }
   function imgToJpeg(src, maxW, q) {
     var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, k = Math.min(1, maxW / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height);
@@ -6564,7 +6708,7 @@ window.__RB = RB;
   }
   function startVideo(pr) {
     var f = fb(), rec = { d: 'v', k: pr.k, vid: pr.vid, pos: pr.pos || 0, st: 'play', at: Date.now() + (window.__srvOff || 0), ti: pr.ti, by: NET && NET.who ? NET.who().name : 'Викладач', u: f ? f.uid : 'local', t: Date.now() };
-    myPages = null; myPdf = null; tvState = rec; showTv(); VP.set(KEY, rec);
+    myPages = null; myPdf = null; tvState = rec; showTv(); VP.set(RID, rec);
     if (!f) return; var r = f.db.ref('tv/' + KEY); r.onDisconnect().remove().catch(function () {});
     r.set(Object.assign({}, rec, { at: firebase.database.ServerValue.TIMESTAMP })).catch(function (e) { toast('Телевізор: ' + (e && e.code || 'помилка'), 4500); });
   }
@@ -6628,7 +6772,7 @@ window.__RB = RB;
       var arr = []; sn.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) arr.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p), t: +v.t || 0, k: st.key }); });
       if (arr.length && !mine.length) { mine = arr; renderAll(); }
     }).catch(function () {});
-    f.db.ref('tv/' + KEY).on('value', function (s) { var v = s.val(); tvState = v && v.d ? v : null; VP.set(KEY, tvState); if (tvState && tvState.d === 'l' && !tvState.k && tvState.t !== lecSeen) { lecSeen = tvState.t; if (tvState.u !== f.uid && cur === MEET && Date.now() + (window.__srvOff || 0) - tvState.t < 45000 && NET && NET.openLecture) { toast('На телевізорі тема: ' + String(tvState.ti || ''), 3500); NET.openLecture(tvState.lid); } } if (!(tvState && myPages && tvState.u === f.uid)) { if (!tvState) { myPages = null; myPdf = null; } } showTv(); }, function () {});
+    f.db.ref('tv/' + KEY).on('value', function (s) { var v = s.val(); tvState = v && v.d ? v : null; VP.set(RID, tvState); if (tvState && tvState.d === 'l' && !tvState.k && tvState.t !== lecSeen) { lecSeen = tvState.t; if (tvState.u !== f.uid && cur === MEET && Date.now() + (window.__srvOff || 0) - tvState.t < 45000 && NET && NET.openLecture) { toast('На телевізорі тема: ' + String(tvState.ti || ''), 3500); NET.openLecture(tvState.lid); } } if (!(tvState && myPages && tvState.u === f.uid)) { if (!tvState) { myPages = null; myPdf = null; } } showTv(); }, function () {});
     f.db.ref('board/' + KEY).on('value', function (snap) {
       var r = []; snap.forEach(function (u) { if (u.key === f.uid) return; u.forEach(function (st) { var v = st.val(); if (v && v.c && v.p) r.push({ c: String(v.c).slice(0, 9), w: +v.w || 4, p: dec(v.p), t: +v.t || 0 }); }); });
       remote = r; renderAll();
@@ -6636,7 +6780,7 @@ window.__RB = RB;
   }
   var __wbApi = { mine: function () { return mine; }, openBoard: openBoard, renderAll: renderAll, setRemote: function (r) { remote = r; renderAll(); } };
   if (KEY === 'meet') window.__wb = __wbApi;
-  BOARDS.push({ key: KEY, wire: wire }); (window.__boardOffs = window.__boardOffs || {})[KEY] = tvOff; window.__boardOff = function (k) { if (window.__boardOffs[k]) window.__boardOffs[k](); };
+  BOARDS.push({ key: KEY, wire: wire }); (window.__boardOffs = window.__boardOffs || {})[RID] = tvOff; window.__boardOff = function (k) { if (window.__boardOffs[k]) window.__boardOffs[k](); };
   return { wire: wire };
   }
   var BOARDS = [];
@@ -7979,7 +8123,7 @@ if (window.__hall) { window.__hall.setEmo = setEmo; window.__hall.WSS = WSS; }
   }
 
   /* ---------- трансляція на телевізор ---------- */
-  function tvApi() { return (window.__tvApis && window.__tvApis[cur.id]) || null; }
+  function tvApi() { return (window.__tvApis && window.__tvApis[roomKey(cur.id)]) || null; }
   var pending = false;
   function pubSoon() { if (!tvOn || !doc) return; pending = true; clearTimeout(pubT); pubT = setTimeout(publish, 450); }
   function snapshot(q) { return vc.toDataURL('image/jpeg', q); }
