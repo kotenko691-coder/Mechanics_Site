@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=53">
+    <link rel="stylesheet" href="portal.css?v=54">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -18,9 +18,11 @@
 
     <nav>
         <a href="../index.html">← На сайт</a>
-        <a href="#" id="nav-home" hidden>Мої лекції</a>
+        <a href="#" id="nav-home" hidden>Матеріали</a>
         <a href="#" id="nav-tasks" hidden>Завдання</a>
         <a href="#" id="nav-rating" hidden>Рейтинг</a>
+        <a href="#" id="nav-calc" hidden>Калькулятори</a>
+        <a href="#" id="nav-hall" hidden>3D-хол</a>
         <a href="#" id="nav-admin" hidden>Кабінет викладача</a>
         <a href="#" id="nav-logout" hidden>Вийти</a>
     </nav>
@@ -59,7 +61,7 @@
         <!-- Головна -->
         <section id="v-home" hidden>
             <div class="card">
-                <h2 id="home-title">Мої лекції</h2>
+                <h2 id="home-title">Матеріали</h2>
                 <div id="owner-bar" class="owner-bar" hidden>
                     <label for="owner-group">Переглядаєте як група:</label>
                     <select id="owner-group"></select>
@@ -69,7 +71,7 @@
                     <button type="button" role="tab" data-sec="lec" class="on">Лекції</button>
                     <button type="button" role="tab" data-sec="prac">Практичні роботи</button>
                     <button type="button" role="tab" data-sec="zosh" hidden>Зошит</button>
-                    <button type="button" role="tab" data-sec="extra" hidden>Фантазер</button>
+                    <button type="button" role="tab" data-sec="extra" hidden>Додатково</button>
                 </div>
                 <div class="home-grid">
                     <div id="tower" class="tower" aria-label="Прогрес"></div>
@@ -86,10 +88,12 @@
             <div class="card">
                 <h2>Рейтинг</h2>
                 <div id="rt-hero" class="rt-hero"></div>
+                <div id="rt-top-wrap" hidden>
                 <h3>Топ-5 студентів</h3>
                 <p class="muted">Найбільше балів серед усіх груп.</p>
                 <div id="rt-top" class="rt-top"></div>
                 <p id="rt-top-empty" class="muted" hidden>Поки ніхто не набрав балів.</p>
+                </div>
                 <h3>Змагання груп</h3>
                 <p class="muted">Сума балів усіх студентів групи.</p>
                 <div id="rt-towers" class="rt-towers"></div>
@@ -105,6 +109,7 @@
             <div class="card">
                 <h2>Завдання</h2>
                 <p class="muted">Розв’яжіть задачу з механіки й вийдіть із кімнати. Чим швидше, тим більше балів. Спроба одна.</p>
+                <p class="muted">Ці самі кімнати є в 3D-холі (кнопка «3D-хол» у меню). Результат зараховується один раз.</p>
                 <ul id="tk-list" class="tk-list"></ul>
                 <p id="tk-empty" class="muted" hidden>Завдань поки немає.</p>
             </div>
@@ -118,6 +123,17 @@
             </div>
         </section>
 
+        <!-- Калькулятори -->
+        <section id="v-calc" hidden>
+            <div class="card">
+                <h2>Калькулятори</h2>
+                <p class="muted">Перевірте свій розрахунок. Калькулятор відкриється в новій вкладці.</p>
+                <ul class="tk-list calc-list">
+                    <li><a class="tk-card" href="../calc-statics.html" target="_blank" rel="noopener"><b>Опорні реакції балки</b><span class="tk-badge">сила під кутом, розподілене навантаження, момент</span></a></li>
+                    <li><a class="tk-card" href="../calc-tension.html" target="_blank" rel="noopener"><b>Збіжна система сил</b><span class="tk-badge">зусилля в стержнях кронштейна</span></a></li>
+                </ul>
+            </div>
+        </section>
         <!-- Лекція -->
         <section id="v-lecture" hidden>
             <div class="card">
@@ -128,7 +144,7 @@
                 </div>
                 <h2 id="lec-title"></h2>
                 <div id="lec-body"></div>
-                <div class="lec-actions">
+                <div class="lec-actions lec-bottom">
                     <button class="btn btn-ghost" id="lec-full" type="button" hidden>На весь екран</button>
                     <button class="btn" id="lec-done" type="button">Я опрацював(ла) цю тему</button>
                     <button class="btn btn-ghost" id="lec-back" type="button">До списку лекцій</button>
@@ -210,7 +226,7 @@
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
-    <script src="portal.js?v=122"></script>
+    <script src="portal.js?v=123"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

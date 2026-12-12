@@ -153,10 +153,11 @@
   });
 
   /* ---------- показ екранів і повідомлень ---------- */
-  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task'];
+  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task', 'v-calc'];
 
-  var BG_THEME = { 'v-rating': 'city', 'v-tasks': 'gears', 'v-task': 'gears', 'v-admin': 'grid' };
+  var BG_THEME = { 'v-rating': 'city', 'v-tasks': 'gears', 'v-task': 'gears', 'v-admin': 'grid', 'v-calc': 'gears' };
 
+  var curView = '';
   function show(id) {
     if (window.PortalBG) window.PortalBG.set(BG_THEME[id] || 'formulas');
     document.body.setAttribute('data-view', id);
@@ -165,6 +166,9 @@
     $('#nav-home').hidden = !loggedIn || id === 'v-register';
     $('#nav-rating').hidden = !loggedIn || id === 'v-register';
     $('#nav-tasks').hidden = !loggedIn || id === 'v-register';
+    $('#nav-calc').hidden = !loggedIn || id === 'v-register';
+    $('#nav-hall').hidden = !loggedIn || id === 'v-register';
+    curView = id;
     $('#nav-logout').hidden = !loggedIn;
     $('#nav-admin').hidden = !(me && me.isOwner);
     window.scrollTo(0, 0);
@@ -362,7 +366,7 @@
     }
     $('#home-title').textContent = me.student
       ? 'Вітаємо, ' + me.student.name + ' · ' + me.student.group
-      : 'Лекції (перегляд викладача)';
+      : 'Матеріали (перегляд викладача)';
   }
 
   function loadLectures(fresh) {
@@ -388,7 +392,7 @@
   var SEC_NAME = {
     lec: { all: 'Лекцій', empty: 'Лекцій для цієї групи поки немає. Загляньте пізніше.' },
     prac: { all: 'Практичних', empty: 'Практичних робіт для цієї групи поки немає. Загляньте пізніше.' },
-    extra: { all: 'Фантазер', empty: 'Матеріалів поки немає. Загляньте пізніше.' },
+    extra: { all: 'Додатково', empty: 'Матеріалів поки немає. Загляньте пізніше.' },
     zosh: { all: 'Зошит', empty: 'Зошитів поки немає. Загляньте пізніше.' }
   };
   var section = 'lec';
@@ -403,7 +407,7 @@
       var n = items.filter(function (i) { return (i.section || 'lec') === s; }).length;
       b.classList.toggle('on', s === section);
       b.setAttribute('aria-selected', s === section ? 'true' : 'false');
-      b.textContent = (s === 'lec' ? 'Лекції' : s === 'prac' ? 'Практичні роботи' : s === 'zosh' ? 'Зошит' : 'Фантазер') + ' (' + n + ')';
+      b.textContent = (s === 'lec' ? 'Лекції' : s === 'prac' ? 'Практичні роботи' : s === 'zosh' ? 'Зошит' : 'Додатково') + ' (' + n + ')';
       if (s === 'extra' || s === 'zosh') b.hidden = !n;
     });
     var cur = items.filter(function (i) { return (i.section || 'lec') === section; });
@@ -449,7 +453,7 @@
     say('');
     current = it;
     $('#lec-title').textContent = it.title;
-    var backText = '← До списку ' + ((it.section || 'lec') === 'prac' ? 'практичних робіт' : (it.section === 'zosh' ? 'зошитів' : (it.section === 'extra' ? 'матеріалів «Фантазера»' : 'лекцій')));
+    var backText = '← До списку ' + ((it.section || 'lec') === 'prac' ? 'практичних робіт' : (it.section === 'zosh' ? 'зошитів' : (it.section === 'extra' ? 'додаткових матеріалів' : 'лекцій')));
     $('#lec-back-top').textContent = backText;
     $('#lec-back').textContent = backText.replace('← ', '');
     $('#lec-body').innerHTML = '<p class="muted">Завантаження лекції…</p>';
@@ -949,14 +953,13 @@
 
   function renderTaskList(r) {
     var list = r.items || [];
-    $('#tk-empty').hidden = true;
+    $('#tk-empty').hidden = list.length > 0;
     $('#tk-list').innerHTML = list.map(function (t) {
       var st = t.done
         ? '<span class="tk-badge ok">Пройдено · ' + mm(t.seconds) + ' · ' + t.points + ' балів</span>'
         : '<span class="tk-badge">до ' + t.max + ' балів · ліміт ' + mm(t.limit) + '</span>';
       return '<li><button type="button" class="tk-card" data-task="' + esc(t.id) + '"><b>' + esc(t.name) + '</b>' + st + '</button></li>';
-    }).join('') +
-      '<li><button type="button" class="tk-card" data-hall="1"><b>Завдання 6 · Хол із п’яти кімнат</b><span class="tk-badge">ті самі 5 завдань у 3D · результати зберігаються</span></button></li>';
+    }).join('');
     show('v-tasks');
   }
   function showTasks() { api('tasks').then(renderTaskList).catch(fail); }
@@ -1032,7 +1035,9 @@
       }).catch(function () { box.innerHTML = '<p class="muted">Не вдалося відкрити. Спробуйте ще раз.</p>'; });
     }
   };
+  var hallFrom = '';
   function openHall() {
+    hallFrom = curView;
     var ov = document.getElementById('hall-ov');
     if (!ov) {
       ov = document.createElement('div'); ov.id = 'hall-ov';
@@ -1052,8 +1057,13 @@
     var ov = document.getElementById('hall-ov');
     if (ov) { ov.style.display = 'none'; document.getElementById('hall-frame').src = 'about:blank'; }
     try { var fe = document.fullscreenElement || document.webkitFullscreenElement; if (fe) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } } catch (e) { /* ігноруємо */ }
-    showTasks();
+    if (hallFrom === 'v-tasks' || hallFrom === 'v-task') showTasks();
+    else if (hallFrom === 'v-rating') showRating();
+    else if (hallFrom === 'v-calc') show('v-calc');
+    else loadLectures();
   }
+  $('#nav-hall').addEventListener('click', function (e) { e.preventDefault(); say(''); openHall(); });
+  $('#nav-calc').addEventListener('click', function (e) { e.preventDefault(); say(''); show('v-calc'); });
   $('#tk-list').addEventListener('click', function (e) {
     if (e.target.closest('button[data-hall]')) openHall();
   });

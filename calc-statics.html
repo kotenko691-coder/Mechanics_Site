@@ -7,27 +7,29 @@
     <link rel="stylesheet" href="style.css">
     <style>
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f9; color: #333; }
+        body { margin: 0; padding: 20px; background-color: #fff; color: #000; }
         .top-nav { max-width: 1300px; margin: 0 auto 15px auto; }
-        .back-btn { display: inline-block; padding: 8px 15px; background: #4a5568; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; transition: background 0.3s; }
-        .back-btn:hover { background: #2d3748; }
+        .back-btn { display: inline-block; padding: 10px 18px; background: #000; color: #fff; text-decoration: none; border: 1px solid #000; border-radius: 0; font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; transition: background 0.3s, color 0.3s; }
+        .back-btn:hover { background: #fff; color: #000; }
         .main-wrapper { display: flex; flex-wrap: wrap; gap: 20px; max-width: 1300px; margin: 0 auto; }
-        .controls { flex: 1; min-width: 360px; background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-        .visualizer { flex: 1.8; min-width: 520px; background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; flex-direction: column; align-items: center; }
-        h2, h3 { color: #1a365d; margin-top: 0; margin-bottom: 10px; }
+        .controls { flex: 1; min-width: 360px; background: #ffffff; padding: 24px; border: 0; border-top: 1px solid #000; border-radius: 0; box-shadow: none; }
+        .visualizer { flex: 1.8; min-width: 520px; background: #ffffff; padding: 24px; border: 0; border-top: 1px solid #000; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; }
+        h2, h3 { color: #000; margin-top: 0; margin-bottom: 10px; }
         .form-group { margin-bottom: 12px; }
-        label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 3px; color: #4a5568; }
-        input[type=number], select { width: 100%; padding: 7px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 14px; }
+        label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 3px; color: #555; }
+        input[type=number], select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 0; font-size: 14px; }
+        input[type=number]:focus, select:focus { border-color: #000; outline: none; }
+        input[type=range] { accent-color: #000; }
         input[type=range] { width: 100%; margin-top: 3px; }
-        canvas { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 10px; max-width: 100%; }
-        .result-box { width: 100%; margin-top: 15px; padding: 15px; background: #ebf8ff; border-left: 4px solid #3182ce; border-radius: 6px; }
-        .result-box p { margin: 8px 0; font-size: 15px; color: #2b6cb0; }
+        canvas { background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 0; margin-top: 10px; max-width: 100%; }
+        .result-box { width: 100%; margin-top: 15px; padding: 15px; background: #f6f6f6; border-left: 4px solid #000; border-radius: 0; }
+        .result-box p { margin: 8px 0; font-size: 15px; color: #000; }
         .status-ok { color: #2f855a; font-weight: bold; }
         .status-err { color: #c53030; font-weight: bold; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        hr { border: 0; border-top: 1px solid #e2e8f0; margin: 15px 0; }
-        .btn-print { width: 100%; padding: 10px; background-color: #3182ce; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 14px; }
-        .btn-print:hover { background-color: #2b6cb0; }
+        hr { border: 0; border-top: 1px solid #e5e5e5; margin: 15px 0; }
+        .btn-print { width: 100%; padding: 12px; background-color: #000; color: #fff; border: 1px solid #000; border-radius: 0; font-weight: 700; cursor: pointer; margin-top: 15px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+        .btn-print:hover { background-color: #fff; color: #000; }
         @media print { .controls, .btn-print, .top-nav { display: none; } .visualizer { width: 100%; box-shadow: none; border: none; } }
     </style>
 </head>
