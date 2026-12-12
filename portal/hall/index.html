@@ -2431,7 +2431,7 @@ Pet.prototype.play = function (name) {
 };
 Pet.prototype.tick = function (dt) {
   if (!this.ready) return;
-  this.t += dt; if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.25);
+  this.t += dt * (this.speed || 1); if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.25);
   if (this.r.dog) this.tickDog(dt); else this.tickProc(dt);
 };
 Pet.prototype.tickDog = function (dt) {
@@ -2439,7 +2439,7 @@ Pet.prototype.tickDog = function (dt) {
   for (i = 0; i < this.touched.length; i++) inf[this.touched[i]] = 0; this.touched.length = 0;
   var self = this;
   function add(name, t, w) {
-    var c = cl[name]; if (!c || w <= 0) return; var pos = t * c.fps * self.speed, i0, i1, fr;
+    var c = cl[name]; if (!c || w <= 0) return; var pos = t * c.fps, i0, i1, fr;
     if (c.loop) { pos = ((pos % c.n) + c.n) % c.n; i0 = Math.floor(pos); i1 = (i0 + 1) % c.n; } else { pos = Math.min(pos, c.n - 1); i0 = Math.floor(pos); i1 = Math.min(i0 + 1, c.n - 1); }
     fr = pos - i0; inf[c.s + i0] += (1 - fr) * w; inf[c.s + i1] += fr * w; self.touched.push(c.s + i0, c.s + i1);
   }
@@ -2453,9 +2453,9 @@ Pet.prototype.tickProc = function (dt) {
   var s = Math.sin(T * 2.2) * 0.02, h = this.height || 1;
   if (c === 'idle' || c === 'rest') { tg.hd = Math.sin(T * 0.9) * 0.12; tg.tl = Math.sin(T * 3) * 0.3; tg.by = s * h; tg.al = tg.ar = Math.sin(T * 1.4) * 0.05; }
   else if (c === 'walk' || c === 'run') {
-    var f = (c === 'run' ? 11 : 6) * this.speed, sw = Math.sin(T * f), amp = c === 'run' ? 0.7 : 0.4;
-    tg.fl = sw * amp; tg.brr = sw * amp; tg.fr = -sw * amp; tg.bl = -sw * amp; tg.al = sw * amp * 1.2; tg.ar = -sw * amp * 1.2; tg.by = Math.abs(Math.sin(T * f)) * 0.03 * h * (c === 'run' ? 2 : 1); tg.hd = Math.sin(T * f) * 0.1; tg.tl = Math.sin(T * f * 1.5) * 0.4; tg.bp = c === 'run' ? 0.1 : 0;
-    if (!deer) { tg.br = Math.sin(T * f) * 0.1; tg.ll = sw * amp * 1.3; tg.lr = -sw * amp * 1.3; tg.al = -sw * amp * 1.1; tg.ar = sw * amp * 1.1; tg.bp = c === 'run' ? -0.18 : -0.06; tg.by = Math.abs(Math.sin(T * f)) * 0.025 * h * (c === 'run' ? 2.2 : 1.2); }
+    var f = (c === 'run' ? 11 : 6) * this.speed; this.ph = (this.ph || 0) + dt * f; var ph = this.ph, sw = Math.sin(ph), amp = c === 'run' ? 0.7 : 0.4;
+    tg.fl = sw * amp; tg.brr = sw * amp; tg.fr = -sw * amp; tg.bl = -sw * amp; tg.al = sw * amp * 1.2; tg.ar = -sw * amp * 1.2; tg.by = Math.abs(Math.sin(ph)) * 0.03 * h * (c === 'run' ? 2 : 1); tg.hd = Math.sin(ph) * 0.1; tg.tl = Math.sin(ph * 1.5) * 0.4; tg.bp = c === 'run' ? 0.1 : 0;
+    if (!deer) { tg.br = Math.sin(ph) * 0.1; tg.ll = sw * amp * 1.3; tg.lr = -sw * amp * 1.3; tg.al = -sw * amp * 1.1; tg.ar = sw * amp * 1.1; tg.bp = c === 'run' ? -0.18 : -0.06; tg.by = Math.abs(Math.sin(ph)) * 0.025 * h * (c === 'run' ? 2.2 : 1.2); }
   }
   else if (c === 'sit') { if (!deer) { tg.by = -0.3 * h; tg.ll = tg.lr = 1.45; tg.al = tg.ar = 0.5; tg.hd = Math.sin(T * 1.2) * 0.1; } else if (deer) { tg.by = -0.1 * h; tg.fl = tg.fr = 0.5; tg.bl = tg.brr = -1.2; tg.hd = -0.1; } else { tg.hd = Math.sin(T * 1.2) * 0.1; tg.al = tg.ar = 0.1; } }
   else if (c === 'lie') { if (deer) { tg.by = -0.32 * h; tg.fl = tg.fr = 1.5; tg.bl = tg.brr = -1.5; tg.hd = 0.1; } else { tg.by = 0.1 * h; tg.br = 1.4; tg.al = 1.2; tg.ar = 1.2; tg.ll = 0.3; tg.lr = 0.2; } }
@@ -2486,17 +2486,51 @@ var PETS = (function () {
     var hb = hit(me.g, 0.8, 0.9, 1.3, 0, 0.45, 0); act(hb, 'Мій улюбленець', function () { petPanel(); }, { reach: 4.5 }); me.hb = hb; }
   function place() { me.g.position.set(pos.x, 0, pos.z); me.g.rotation.y = yaw; }
   function say2(t) { toast(t, 3500); }
+  var vel = 0, goal = null, stuckT = 0, stuckTot = 0, detour = null;
+  function blocked(wx, wz) { var b = loc.bounds, m = 0.5; if (wx < b.x1 + m || wx > b.x2 - m || wz < b.z1 + m || wz > b.z2 - m) return true; var L = loc.obst.concat(loc.petObst || []); for (var i = 0; i < L.length; i++) { var r = L[i], mm = 0.3; if (wx > r.x1 - mm && wx < r.x2 + mm && wz > r.z1 - mm && wz < r.z2 + mm) return true; } return false; }
+  function freeLocal(x, z) { return !blocked(loc.group.position.x + x, z); }
   function clampMove(nx, nz) {
+    var ox = loc.group.position.x;
+    if (!blocked(ox + nx, nz)) { pos.x = nx; pos.z = nz; return; }
+    if (blocked(ox + pos.x, pos.z)) { pushOut(nx, nz); return; }
+    if (!blocked(ox + nx, pos.z)) { pos.x = nx; return; }
+    if (!blocked(ox + pos.x, nz)) { pos.z = nz; return; }
+  }
+  function pushOut(nx, nz) {
     var b = loc.bounds, ox = loc.group.position.x, m = 0.5; var wx = ox + nx, wz = nz;
     wx = Math.max(b.x1 + m, Math.min(b.x2 - m, wx)); wz = Math.max(b.z1 + m, Math.min(b.z2 - m, wz));
     (loc.obst.concat(loc.petObst || [])).forEach(function (r) { var mm = 0.3, x1 = r.x1 - mm, x2 = r.x2 + mm, z1 = r.z1 - mm, z2 = r.z2 + mm; if (wx > x1 && wx < x2 && wz > z1 && wz < z2) { var dl = wx - x1, dr = x2 - wx, d1 = wz - z1, d2 = z2 - wz, mn = Math.min(dl, dr, d1, d2); if (mn === dl) wx = x1; else if (mn === dr) wx = x2; else if (mn === d1) wz = z1; else wz = z2; } });
     pos.x = wx - ox; pos.z = wz;
   }
-  function moveTo(x, z, sp, dt) { /* x,z локальні; повертає відстань */
-    var dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz); if (d < 0.05) return d;
-    var want = Math.atan2(-dx, -dz), df = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += df * Math.min(1, dt * 8);
-    var st = Math.min(d, sp * dt); clampMove(pos.x + dx / d * st, pos.z + dz / d * st); return d;
+  function moveTo(x, z, sp, dt, stop) { /* x,z локальні; ставить ціль на цей кадр, повертає відстань */
+    goal = { x: x, z: z, sp: sp, stop: stop || 0.08 }; return Math.hypot(x - pos.x, z - pos.z);
   }
+  /* фізика руху: розгін і гальмування, поворот з обмеженою швидкістю, рух лише вперед, обхід перешкод */
+  function steer(dt) {
+    var des = 0;
+    if (goal) {
+      var gx = goal.x, gz = goal.z, now = performance.now();
+      if (detour && now < detour.until) { gx = detour.x; gz = detour.z; } else detour = null;
+      var dx = gx - pos.x, dz = gz - pos.z, d = Math.hypot(dx, dz), stop = detour ? 0.15 : goal.stop;
+      if (d > stop) {
+        var want = Math.atan2(-dx, -dz), df = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, mx = (vel < 0.6 ? 6.5 : 4.2) * dt;
+        yaw += Math.max(-mx, Math.min(mx, df));
+        des = goal.sp * Math.max(0, Math.cos(df)); des = Math.min(des, (d - stop) * 2.2 + 0.2);
+      }
+    }
+    var acc = des > vel ? 4.5 : 8; vel += Math.max(-acc * dt, Math.min(acc * dt, des - vel)); if (vel < 0.02 && des === 0) vel = 0;
+    if (vel > 0) {
+      var ox = pos.x, oz = pos.z; clampMove(pos.x - Math.sin(yaw) * vel * dt, pos.z - Math.cos(yaw) * vel * dt);
+      var moved = Math.hypot(pos.x - ox, pos.z - oz);
+      if (des > 0.3 && moved < vel * dt * 0.35) { stuckT += dt; stuckTot += dt; vel = Math.max(0.3, vel * 0.6); } else { stuckT = Math.max(0, stuckT - dt); if (moved > vel * dt * 0.7) stuckTot = Math.max(0, stuckTot - dt * 0.5); }
+    } else stuckT = 0;
+    if (goal && stuckT > 0.6) { stuckT = 0;
+      if (mode === 'walk') { mode = 'idle'; modeT = 1 + Math.random() * 2; }
+      else { var best = null, bd = 1e9; [Math.PI / 2, -Math.PI / 2, Math.PI * 0.75, -Math.PI * 0.75].forEach(function (o) { var a = yaw + o, cx = pos.x - Math.sin(a) * 1.6, cz = pos.z - Math.cos(a) * 1.6; if (!freeLocal(cx, cz)) return; var dd = Math.hypot(goal.x - cx, goal.z - cz); if (dd < bd) { bd = dd; best = { x: cx, z: cz }; } }); if (best) { best.until = performance.now() + 1300; detour = best; } }
+    }
+    goal = null;
+  }
+  function freeNear(px, pz) { for (var i = 0; i < 10; i++) { var a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 0.8, x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r; if (freeLocal(x, z)) return { x: x, z: z }; } return null; }
   function face(px, pz, dt) { var dx = px - pos.x, dz = pz - pos.z, want = Math.atan2(-dx, -dz), df = ((want - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += df * Math.min(1, dt * 6); }
   function playerLocal() { return { x: camera.position.x - loc.group.position.x, z: camera.position.z - loc.group.position.z }; }
   function clipFor(name) { return name; }
@@ -2512,36 +2546,38 @@ var PETS = (function () {
     if (want && loc !== want) {
       loc.group.remove(me.g); loc = want; loc.group.add(me.g);
       if (loc === relaxLoc && want === relaxLoc) { pos.x = BED.x + 0.9; pos.z = BED.z + 1; } else { var a = yaw0(); pos.x = camera.position.x - loc.group.position.x + Math.sin(a) * 1.4 + 0.6; pos.z = camera.position.z - loc.group.position.z + Math.cos(a) * 1.4; clampMove(pos.x, pos.z); }
-      mode = 'idle'; modeT = 0;
+      mode = 'idle'; modeT = 0; vel = 0; detour = null; stuckTot = 0;
     }
     var lvl = petLvl(st), pl2 = playerLocal(), dist = Math.hypot(pl2.x - pos.x, pl2.z - pos.z), clip = 'idle', sp = 0;
     if (cmd && now > cmd.until) cmd = null;
     if (cmd) {
       clip = cmd.clip;
-      if (cmd.clip === 'run') { var d0 = moveTo(pl2.x, pl2.z, 4.2, dt); if (d0 < 1.3) { cmd = null; } else sp = 1; }
+      if (cmd.clip === 'run') { var d0 = moveTo(pl2.x, pl2.z, 4.2, dt, 1.2); if (d0 < 1.35) { cmd = null; } else sp = 1; }
       else face(pl2.x, pl2.z, dt);
     } else {
       modeT -= dt;
       if (lvl === 0) {
         if (dist < 3.2 && cur === loc) { /* тікає від гравця */
-          var ax = pos.x - pl2.x, az = pos.z - pl2.z, l = Math.hypot(ax, az) || 1; moveTo(pos.x + ax / l * 3, pos.z + az / l * 3, 3.6, dt); clip = 'run'; sp = 1; if (dist < 1.2 && !tick.warned) { tick.warned = 1; say2(st.nm + ' боїться вас: потрібно дресирувати (ласощі й команди).'); setTimeout(function () { tick.warned = 0; }, 20000); }
+          var ax = pos.x - pl2.x, az = pos.z - pl2.z, fa = Math.atan2(ax, az), fx = pos.x, fz = pos.z; [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].some(function (o) { fx = pos.x + Math.sin(fa + o) * 2.5; fz = pos.z + Math.cos(fa + o) * 2.5; return freeLocal(fx, fz); }) && moveTo(fx, fz, 3.6, dt); sp = 1; if (dist < 1.2 && !tick.warned) { tick.warned = 1; say2(st.nm + ' боїться вас: потрібно дресирувати (ласощі й команди).'); setTimeout(function () { tick.warned = 0; }, 20000); }
         } else idleWander(dt, 1.0);
       } else if (lvl === 1) idleWander(dt, 1.1);
       else {
-        if (dist > 3.0 || mode === 'follow') { mode = dist > 1.6 ? 'follow' : 'idle'; if (mode === 'follow') { moveTo(pl2.x, pl2.z, dist > 4.5 ? 4 : 2.2, dt); clip = dist > 4.5 ? 'run' : 'walk'; sp = 1; } }
+        if (dist > 3.0 || mode === 'follow') { mode = dist > 1.6 ? 'follow' : 'idle'; if (mode === 'follow') { moveTo(pl2.x, pl2.z, dist > 4.5 ? 4 : 2.2, dt, 1.4); sp = 1; } }
         else idleWander(dt, 0.6);
       }
-      if (mode === 'walk') { clip = 'walk'; }
     }
     function idleWander(dt, k) {
       if (mode !== 'walk' && mode !== 'idle') mode = 'idle';
       if (modeT <= 0) {
-        if (mode === 'idle') { mode = 'walk'; modeT = 3 + Math.random() * 4; var b = loc.bounds, ox = loc.group.position.x; tgt = { x: Math.max(b.x1 + 1, Math.min(b.x2 - 1, ox + pos.x + (Math.random() - 0.5) * 6)) - ox, z: Math.max(b.z1 + 1, Math.min(b.z2 - 1, pos.z + (Math.random() - 0.5) * 6)) }; if (loc === relaxLoc) { tgt.z = Math.min(tgt.z, 4.5); } }
+        if (mode === 'idle') { mode = 'walk'; modeT = 3 + Math.random() * 4; var b = loc.bounds, ox = loc.group.position.x; tgt = null; for (var ti = 0; ti < 8 && !tgt; ti++) { var c2 = { x: Math.max(b.x1 + 1, Math.min(b.x2 - 1, ox + pos.x + (Math.random() - 0.5) * 6)) - ox, z: Math.max(b.z1 + 1, Math.min(b.z2 - 1, pos.z + (Math.random() - 0.5) * 6)) }; if (loc === relaxLoc) c2.z = Math.min(c2.z, 4.5); if (freeLocal(c2.x, c2.z) && Math.hypot(c2.x - pos.x, c2.z - pos.z) > 1) tgt = c2; } if (!tgt) { mode = 'idle'; modeT = 1 + Math.random() * 2; } }
         else { mode = 'idle'; modeT = 2 + Math.random() * 5; }
       }
-      if (mode === 'walk' && tgt) { var d = moveTo(tgt.x, tgt.z, 1.1 * k, dt); if (d < 0.2) { mode = 'idle'; modeT = 2 + Math.random() * 4; } else { clip = 'walk'; sp = 1; } }
+      if (mode === 'walk' && tgt) { var d = moveTo(tgt.x, tgt.z, 1.1 * k, dt, 0.15); if (d < 0.25) { mode = 'idle'; modeT = 2 + Math.random() * 4; } else sp = 1; }
     }
-    if (me.clip !== clip) me.play(clip); me.speed = (clip === 'walk' ? 1 : clip === 'run' ? 1 : 1);
+    if (companionLoc() && loc === cur && cur !== relaxLoc && (dist > 14 || (stuckTot > 3 && dist > 3))) { var np = freeNear(pl2.x, pl2.z); if (np) { pos.x = np.x; pos.z = np.z; vel = 0; stuckTot = 0; detour = null; goal = null; } }
+    steer(dt);
+    if (!cmd || cmd.clip === 'run') clip = vel < 0.15 ? 'idle' : vel > (me.clip === 'run' ? 2.4 : 2.9) ? 'run' : 'walk';
+    if (me.clip !== clip) me.play(clip); me.speed = clip === 'walk' ? Math.max(0.55, Math.min(1.7, vel / 1.2)) : clip === 'run' ? Math.max(0.75, Math.min(1.3, vel / 4)) : 1;
     me.tick(dt); place();
     me.g.visible = true;
     send();
@@ -2575,7 +2611,7 @@ var PETS = (function () {
   }
   function ghostTick(dt) {
     Object.keys(ghosts).forEach(function (id) {
-      var g = ghosts[id], k = Math.min(1, dt * 6); g.x += (g.tx - g.x) * k; g.z += (g.tz - g.z) * k; var df = ((g.ty - g.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; g.y += df * k;
+      var g = ghosts[id], k = Math.min(1, dt * 6), ox = g.x, oz = g.z; g.x += (g.tx - g.x) * k; g.z += (g.tz - g.z) * k; var gv = dt > 0 ? Math.hypot(g.x - ox, g.z - oz) / dt : 0; g.v = (g.v || 0) + (gv - (g.v || 0)) * Math.min(1, dt * 4); g.p.speed = g.a === 'walk' ? Math.max(0.55, Math.min(1.7, g.v / 1.2)) : g.a === 'run' ? Math.max(0.75, Math.min(1.3, g.v / 4)) : 1; var df = ((g.ty - g.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; g.y += df * k;
       g.p.g.position.set(g.x, 0, g.z); g.p.g.rotation.y = g.y; if (g.p.clip !== g.a) g.p.play(g.a); g.p.tick(dt);
     });
   }
