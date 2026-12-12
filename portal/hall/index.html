@@ -53,9 +53,19 @@ button.rb{position:fixed;right:12px;z-index:6;display:none;align-items:center;ju
 </style>
 </head>
 <body>
+<div id="boot" style="position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0907;color:#e8d8b8;font-family:Georgia,'Times New Roman',serif;text-align:center;padding:20px"><b id="boott" style="font-size:22px;font-weight:normal;letter-spacing:1px">Завантажуємо 3D-хол…</b><small id="boots" style="color:#a89468;font-size:14px;max-width:420px;line-height:1.5">Перший раз це може зайняти до хвилини.</small></div>
+<script>
+/* екран завантаження: прибирається після першого кадру; якщо пристрій не показує 3D, пояснюємо це замість чорного екрана */
+(function(){
+ function back(){var b=document.createElement('button');b.type='button';b.textContent='Повернутися в кабінет';b.style.cssText='margin-top:8px;padding:10px 16px;border:1px solid #8a7347;background:#241a10;color:#e8d8b8;font:15px Georgia,serif;cursor:pointer';b.onclick=function(){try{window.parent.postMessage({hallExit:1},location.origin);}catch(e){}};if(window.parent!==window)document.getElementById('boot').appendChild(b);}
+ var ok=false;try{var c=document.createElement('canvas');ok=!!(c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){ok=false;}
+ if(!ok){document.getElementById('boott').textContent='Цей пристрій або браузер не показує 3D';document.getElementById('boots').textContent='Спробуйте відкрити хол у Chrome, оновити браузер або зайти з іншого пристрою.';back();return;}
+ setTimeout(function(){var b=document.getElementById('boot');if(!b)return;document.getElementById('boots').textContent='Завантаження триває довше, ніж зазвичай. Перевірте інтернет або оновіть сторінку.';back();},45000);
+})();
+</script>
 <div id="vig"></div>
 <div id="hud"><div><b id="hl">Хол</b><small id="hl2"></small></div><div class="r"><div id="hr"></div><button id="hbtn" type="button" style="display:none">← У хол</button></div></div>
-<div id="hint">WASD або джойстик: ходьба. Тягніть екран: огляд. Торкніться предмета або дверей.</div>
+<div id="hint">WASD або джойстик: ходьба. Тягніть екран: огляд. Торкніться предмета або дверей (на комп’ютері ще клавіша E). Кнопка «Куди йти» ліворуч: швидкий перехід.</div>
 <div id="toast"></div>
 <div id="tip"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -470,7 +480,10 @@ stick.addEventListener('pointerdown', function (e) { sid = e.pointerId; stick.se
 stick.addEventListener('pointermove', function (e) { if (e.pointerId === sid) sMove(e); });
 stick.addEventListener('pointerup', function (e) { if (e.pointerId === sid) sEnd(); });
 stick.addEventListener('pointercancel', sEnd);
-addEventListener('keydown', function (e) { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if (modalOpen) { if (e.key === 'Escape') closeModal(); return; } keys[e.code] = performance.now(); if (e.code === 'Escape') leaveRoom && leaveRoom(); });
+addEventListener('keydown', function (e) { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if (modalOpen) { if (e.key === 'Escape') closeModal(); return; }
+  if (e.code === 'KeyE' && !e.repeat && !busy && !window.__noWalk && cur && cur.id !== 'f3_track') pick(innerWidth / 2, innerHeight / 2);
+  if (e.key === 'Enter' && $('chat').style.display === 'block') { e.preventDefault(); $('cin').focus(); return; }
+  keys[e.code] = performance.now(); if (e.code === 'Escape') leaveRoom && leaveRoom(); });
 addEventListener('keyup', function (e) { keys[e.code] = false; });
 function stopMove() { keys = {}; if (typeof sEnd === 'function') sEnd(); } window.__stopMove = stopMove;
 addEventListener('blur', stopMove); document.addEventListener('visibilitychange', function () { if (document.hidden) stopMove(); });
@@ -531,6 +544,7 @@ function loop(t) {
   if (cur && cur.update) cur.update(s);
   camera.rotation.y = yaw; camera.rotation.x = pitch;
   renderer.render(scene, camera);
+  if (!loop.shown) { loop.shown = true; var bt = $('boot'); if (bt && bt.parentNode) bt.parentNode.removeChild(bt); if (window.__hello) setTimeout(window.__hello, 1200); }
 }
 
 /* ====== ХОЛ: 4 стіни, двері до кімнат, рейтинг, п'єдестал, меблі ====== */
@@ -3772,6 +3786,103 @@ updaters.push(function (s) {
   if (updaters.last === undefined || s - updaters.last > 0.4) { updaters.last = s; updateHud(); expireCheck(); }
 });
 
+
+/* ====== КУДИ ЙТИ: план поверхів і швидкий перехід у будь-яке місце ====== */
+(function () {
+  var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var CLS = { prak: 1, arch: 1, build: 1, road: 1, meet: 1 };
+  var PLAN = [
+    ['1 поверх', [['hall', 'Хол (двері в квест-кімнати)']]],
+    ['2 поверх: навчання', [['meet', 'Переговорна (з кодом)'], ['prak', 'Практика'], ['arch', 'Кабінет архітекторів'], ['build', 'Кабінет будівельників'], ['road', 'Кабінет дорожників'], ['f2', 'Коридор 2 поверху'], ['cafe', 'Кафе']]],
+    ['3 поверх: відпочинок', [['f3', 'Коридор 3 поверху'], ['f3_relax', 'Кімната відпочинку'], ['f3_shoot', 'Тир'], ['f3_race', 'Реакція'], ['f3_auto', 'Автоцентр і перегони']]]
+  ];
+  var NAMES = {}; PLAN.forEach(function (fl) { fl[1].forEach(function (p) { NAMES[p[0]] = p[1].replace(/ \(.*\)$/, ''); }); });
+  function last() { try { return localStorage.getItem('hall-lastcab') || ''; } catch (e) { return ''; } }
+  updaters.push(function () { if (cur && CLS[cur.id] && cur.id !== nav.seen) { nav.seen = cur.id; try { localStorage.setItem('hall-lastcab', cur.id); } catch (e) {} } });
+  function go(id) {
+    if (!LOC[id]) { toast('Це місце ще завантажується.'); return; }
+    if (cur && cur.id === id) { toast('Ви вже тут.'); return; }
+    if (id === 'meet' && !meetOpened) {
+      /* переговорна з кодом: переносимо до її дверей і одразу питаємо код */
+      teleport('f2', { x: F2.X - 4.8, z: -F2.D / 2 + 2.3, yaw: 0 });
+      setTimeout(function () { if (cur && cur.id === 'f2' && !modalOpen) meetDoor(f2Door.meet); }, 900);
+      return;
+    }
+    if (id === 'hall') { teleport('hall', LOC.hall.spawn); return; }
+    teleport(id, LOC[id].spawn);
+  }
+  function nav() {
+    if (busy) return;
+    if (window.__noWalk) { toast('Спочатку покладіть зброю.'); return; }
+    if (inRoom()) { toast('Щоб вийти з квест-кімнати, натисніть ← угорі.'); return; }
+    var h = '<h3>Куди йти</h3><p class="muted">Торкніться місця, і ви одразу там опинитесь.</p>', lc = last();
+    if (lc && NAMES[lc] && !(cur && cur.id === lc)) h += '<button type="button" class="main" data-go="' + lc + '" style="display:block;width:100%;text-align:left">Мій кабінет: ' + esc(NAMES[lc]) + '</button>';
+    PLAN.forEach(function (fl) {
+      h += '<p class="muted" style="margin:12px 0 4px">' + esc(fl[0]) + '</p>';
+      fl[1].forEach(function (p) {
+        var here = cur && cur.id === p[0];
+        h += '<button type="button" data-go="' + p[0] + '" style="display:block;width:100%;text-align:left"' + (here ? ' disabled' : '') + '>' + esc(p[1]) + (here ? ' · ви тут' : '') + '</button>';
+      });
+    });
+    h += '<p class="muted" style="margin-top:12px">Теми лекцій і практичних відкриваються з парти: сядьте в кабінеті й торкніться її.</p><button type="button" id="navhelp">Як тут усе працює</button>';
+    var b = modal(h);
+    b.addEventListener('click', function (e) {
+      var t = e.target.closest('button[data-go]'); if (t) { var id = t.getAttribute('data-go'); closeModal(); go(id); return; }
+      if (e.target.closest('#navhelp')) { closeModal(); hello(true); }
+    });
+  }
+  window.__navOpen = nav;
+
+  /* ====== ПРИВІТАННЯ: коротка довідка під час першого входу ====== */
+  function hello(force) {
+    var seen = false; try { seen = !!localStorage.getItem('hall-hello-1'); } catch (e) {}
+    if (seen && !force) return;
+    if (!force && (modalOpen || busy || inRoom())) { setTimeout(function () { hello(false); }, 3000); return; }
+    var coarse = matchMedia && matchMedia('(pointer:coarse)').matches;
+    var b = modal('<h3>Вітаємо в 3D-холі</h3>' +
+      '<p><b>Як ходити.</b> ' + (coarse ? 'Джойстик ліворуч унизу. Щоб роззирнутися, ведіть пальцем по екрану.' : 'Клавіші WASD або стрілки. Щоб роззирнутися, тягніть мишею по екрану.') + '</p>' +
+      '<p><b>Як щось відкрити.</b> ' + (coarse ? 'Торкніться предмета чи дверей.' : 'Клацніть предмет чи двері або наведіть на них центр екрана й натисніть E.') + '</p>' +
+      '<p><b>Куди йти.</b> Кнопка «Куди йти» ліворуч угорі одразу переносить у кабінет, на практику, в кафе чи на 3 поверх.</p>' +
+      '<p><b>Лекції й практичні.</b> У кабінеті сядьте за парту й торкніться її: відкриється список тем.</p>' +
+      '<p><b>На занятті.</b> Сісти: торкніться стільця. Коли сидите, внизу є кнопка «Підняти руку».</p>' +
+      '<p class="muted">Цю довідку можна відкрити знову в меню «Куди йти».</p>' +
+      '<button type="button" class="main" id="hlok">Зрозуміло</button>');
+    b.querySelector('#hlok').addEventListener('click', closeModal);
+    try { localStorage.setItem('hall-hello-1', '1'); } catch (e) {}
+  }
+  window.__hello = function () { hello(false); };
+
+  /* ====== ПУЛЬТ ВИКЛАДАЧА: телевізор, мікрофони, журнал, тест в одному місці ====== */
+  function teach() {
+    if (busy || !isTeacher()) return;
+    var gh = (window.__pres && window.__pres.ghosts) || {}, hands = [], n = 0;
+    Object.keys(gh).forEach(function (k) { var u = gh[k].userData; if (!cur || u.loc !== cur.id) return; n++; if (u.hd && (u.e | 0) === 4) hands.push(u.name || 'студент'); });
+    var tv = window.__tvApis && cur && window.__tvApis[cur.id];
+    var h = '<h3>Пульт викладача</h3><p class="muted">' + esc(cur && cur.title || 'Хол') + ' · поруч: ' + n + '</p>';
+    if (hands.length) h += '<p><b style="color:#e8a020">Піднята рука:</b> ' + esc(hands.join(', ')) + '</p>';
+    h += tv ? '<button type="button" class="main" id="tpv" style="display:block;width:100%;text-align:left">Телевізор: тема з сайту, відео, лекція робота</button>' : '<p class="muted">Телевізор є в переговорній і в кабінетах. Перейдіть туди через «Куди йти».</p>';
+    if (window.__permHere) h += '<button type="button" id="tpm" style="display:block;width:100%;text-align:left">Мікрофони студентів: кому дати слово</button>';
+    h += '<button type="button" id="tpj" style="display:block;width:100%;text-align:left">Хто заходив у хол</button>';
+    if (window.__botsHere) h += '<button type="button" id="tpb" style="display:block;width:100%;text-align:left">' + (window.__botsOn && window.__botsOn() ? 'Вимкнути тест навантаження' : 'Тест навантаження: 15 ботів (бачите лише ви)') + '</button>';
+    var b = modal(h);
+    function on(sel, fn) { var x = b.querySelector(sel); if (x) x.addEventListener('click', function () { closeModal(); fn(); }); }
+    on('#tpv', function () { tv.open(); });
+    on('#tpm', function () { if (window.__permOpen) window.__permOpen(); });
+    on('#tpj', function () { if (window.__joinlogShow) window.__joinlogShow(); else toast('Журнал ще завантажується, спробуйте за мить.'); });
+    on('#tpb', function () { if (window.__botsToggle) window.__botsToggle(); });
+  }
+  window.__teachOpen = teach;
+
+  /* ====== ТОЧКА В ЦЕНТРІ ЕКРАНА (лише на комп'ютері): куди діє клавіша E ====== */
+  var fine = matchMedia && matchMedia('(pointer:fine)').matches;
+  if (fine) {
+    var dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(242,226,192,.55);box-shadow:0 0 3px #000;pointer-events:none;z-index:4';
+    document.body.appendChild(dot);
+    updaters.push(function () { dot.style.display = (modalOpen || window.__noWalk || !cur || cur.id === 'f3_track' || cur.id === 'f3_shoot') ? 'none' : 'block'; });
+  }
+})();
+
 /* ---------- старт ---------- */
 showLoc('hall'); camera.position.set(0, EYE, 1.8); yaw = 0; pitch = 0; updateHud();
 var q = /[?&]room=(z[1-5])/.exec(location.search);
@@ -3912,7 +4023,9 @@ var ICO = {
   cup: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v3M12 3v3"/>',
   put: '<path d="M12 4v11M6 10l6 6 6-6M5 20h14"/>',
   bots: '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>'
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  teach: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/>'
 };
 function ico(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
 setTimeout(function () { var h = document.getElementById('hint'); if (h) h.style.opacity = 0; }, 10000);
@@ -3921,20 +4034,24 @@ var EMO = 0, emoOpen = false, camLow = false;
 var EMOS = [[1, 'Сидіти', 'sit'], [2, 'Танцювати', 'dance'], [3, 'Руки вгору', 'hands']];
 function setEmo(n) { EMO = n; drawEmo(); if (window.__avChanged) window.__avChanged(); }
 function drawEmo() {
-  var el = $('emo'); el.innerHTML = '';
+  var el = $('emo'); el.innerHTML = ''; drawEmo.t = isTeacher();
+  var nb = document.createElement('button'); nb.type = 'button'; nb.innerHTML = ico('map') + '<span>Куди йти</span>'; nb.title = 'Куди йти: швидкий перехід'; nb.className = 'ib';
+  nb.style.width = 'auto'; nb.style.padding = '0 10px'; nb.style.gap = '6px';
+  nb.addEventListener('click', function () { if (window.__navOpen) window.__navOpen(); }); el.appendChild(nb);
+  if (drawEmo.t) { var tb = document.createElement('button'); tb.type = 'button'; tb.innerHTML = ico('teach'); tb.title = 'Пульт викладача'; tb.className = 'ib'; tb.addEventListener('click', function () { if (window.__teachOpen) window.__teachOpen(); }); el.appendChild(tb); }
   var b0 = document.createElement('button'); b0.type = 'button'; b0.innerHTML = ico(emoOpen || EMO ? 'up' : 'menu'); b0.title = 'Дії'; b0.className = 'ib';
   b0.addEventListener('click', function () { if (EMO) setEmo(0); else { emoOpen = !emoOpen; drawEmo(); } }); el.appendChild(b0);
   if (emoOpen || EMO) EMOS.forEach(function (e) {
     var b = document.createElement('button'); b.type = 'button'; b.innerHTML = ico(e[2]); b.title = e[1]; b.className = 'ib' + (EMO === e[0] ? ' on' : '');
     b.addEventListener('click', function () { setEmo(EMO === e[0] ? 0 : e[0]); }); el.appendChild(b);
   });
-  if (emoOpen && !EMO && isTeacher()) { var jb = document.createElement('button'); jb.type = 'button'; jb.innerHTML = ico('log'); jb.title = 'Хто заходив'; jb.className = 'ib'; jb.addEventListener('click', function () { emoOpen = false; drawEmo(); if (window.__joinlogShow) window.__joinlogShow(); else toast('Журнал ще завантажується, спробуйте за мить.'); }); el.appendChild(jb); }
   if (EMO) { var s = document.createElement('button'); s.type = 'button'; s.innerHTML = ico('up'); s.title = 'Встати'; s.className = 'ib'; s.addEventListener('click', function () { setEmo(0); }); el.appendChild(s); }
 }
 drawEmo();
 var emoPos = { x: 0, z: 0 }, emoLoc = 'hall';
 updaters.push(function (s) {
-  var vis = !inRoom() && !modalOpen; $('emo').style.display = vis ? 'block' : 'none';
+  var vis = !inRoom() && !modalOpen && !window.__noWalk && cur.id !== 'f3_track'; $('emo').style.display = vis ? 'block' : 'none';
+  if (isTeacher() !== !!drawEmo.t) drawEmo();
   var p = camera.position;
   if (cur.id !== emoLoc) { emoLoc = cur.id; if (EMO) { EMO = 0; drawEmo(); } }
   if (inRoom()) { if (EMO) { EMO = 0; drawEmo(); } return; }
@@ -4368,7 +4485,7 @@ function poseStatic(u, e, ts) {
       lastChat = Date.now(); inp.value = ''; me.m = t; me.mt = Date.now() + offset; logMsg('Ви', t, true); send(true);
     }
     $('csend').addEventListener('click', sendChat);
-    $('cin').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') sendChat(); });
+    $('cin').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') sendChat(); else if (e.key === 'Escape') this.blur(); });
     chatOn = true;
     updaters.push(function (s, dt) {
       dt = dt || 0.016; var k = Math.min(1, dt * 6), nowMs = Date.now();
@@ -6496,12 +6613,15 @@ window.__RB = RB;
     var rec = { a: pa && pa.checked ? 1 : 0 }; if (Object.keys(l).length) rec.l = l;
     f.db.ref('board/mic').set(rec).catch(function (e) { toast('Не вдалося зберегти: ' + (e && e.code || 'помилка'), 4000); });
   }
+  window.__permOpen = function () { permBtn.click(); };
   permBtn.addEventListener('click', function () {
     var esc = function (t) { return String(t).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); };
     var gh = (window.__pres && window.__pres.ghosts) || {}, l0 = vloc(), ids = Object.keys(gh).filter(function (id) { return gh[id].userData.loc === l0 && !gh[id].userData.teach; });
-    var h = '<h3>Мікрофони студентів</h3><p class="muted">За замовчуванням у студентів мікрофон вимкнений. Відмітьте тих, кому можна говорити. Решта слухають.</p>' +
+    var hnd = function (id) { var u = gh[id].userData; return u.hd && (u.e | 0) === 4 ? 1 : 0; };
+    ids.sort(function (a, b) { return hnd(b) - hnd(a); });
+    var h = '<h3>Мікрофони студентів</h3><p class="muted">За замовчуванням у студентів мікрофон вимкнений. Відмітьте тих, кому можна говорити. Решта слухають. Хто підняв руку, стоїть угорі списку.</p>' +
       '<p><label><input type="checkbox" id="pa"' + (permAll ? ' checked' : '') + '> Дозволити всім</label></p><div id="pl">' +
-      (ids.length ? ids.map(function (id) { var u = gh[id].userData; return '<p><label><input type="checkbox" class="pmc" data-id="' + esc(id) + '"' + (permList[id] ? ' checked' : '') + '> ' + esc(u.name || 'Гість') + (u.sub ? ' <span class="muted">' + esc(u.sub) + '</span>' : '') + '</label></p>'; }).join('') : '<p class="muted">Поруч нікого немає.</p>') + '</div>';
+      (ids.length ? ids.map(function (id) { var u = gh[id].userData; return '<p><label><input type="checkbox" class="pmc" data-id="' + esc(id) + '"' + (permList[id] ? ' checked' : '') + '> ' + esc(u.name || 'Гість') + (u.sub ? ' <span class="muted">' + esc(u.sub) + '</span>' : '') + (hnd(id) ? ' <b style="color:#e8a020">піднята рука</b>' : '') + '</label></p>'; }).join('') : '<p class="muted">Поруч нікого немає.</p>') + '</div>';
     modal(h);
     var pa = document.getElementById('pa'); if (pa) pa.addEventListener('change', permSave);
     Array.prototype.forEach.call(document.querySelectorAll('.pmc'), function (c) { c.addEventListener('change', permSave); });
@@ -6617,7 +6737,7 @@ window.__RB = RB;
 
   setInterval(function () {
     BOARDS.forEach(function (b) { b.wire(); });
-    var l = vloc(), f = fb(); micBtn.style.display = (l && !modalOpen) ? 'flex' : 'none'; permBtn.style.display = (l && !modalOpen && isTeacher()) ? 'flex' : 'none'; if (f) startPerm();
+    var l = vloc(), f = fb(); micBtn.style.display = (l && !modalOpen) ? 'flex' : 'none'; permBtn.style.display = 'none'; window.__permHere = !!l; if (f) startPerm();
     if (!f || !window.RTCPeerConnection) return; startSignals();
     if (!l) { Object.keys(peers).forEach(closePeer); relayTo = {}; if (micOn) setMic(false); return; }
     var gh = (window.__pres && window.__pres.ghosts) || {}, want = {};
@@ -6863,6 +6983,8 @@ window.__RB = RB;
     var gh = (window.__pres && window.__pres.ghosts) || {};
     Object.keys(gh).forEach(function (k) {
       var g = gh[k], u = g.userData, on = !!u.hd && (u.e | 0) === 4;
+      if (on && !u.hdWas && isTeacher() && cur && u.loc === cur.id) toast('Піднята рука: ' + (u.name || 'студент') + '. Дати слово можна в пульті викладача.', 4200);
+      u.hdWas = on;
       if (!u.hmark) { var c = document.createElement('canvas'); c.width = 256; c.height = 64; var x = c.getContext('2d'); x.fillStyle = '#e8a020'; x.fillRect(0, 8, 256, 48); x.fillStyle = '#1a120a'; x.font = 'bold 34px Georgia'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Є питання', 128, 33); var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); sp.scale.set(0.6, 0.15, 1); sp.position.y = 2.3; sp.renderOrder = 12; sp.visible = false; g.add(sp); u.hmark = sp; }
       u.hmark.visible = on;
     });
@@ -6876,6 +6998,7 @@ window.__RB = RB;
   var btn = document.createElement('button'); btn.type = 'button';
   btn.className = 'rb ib'; btn.style.top = '168px';
   document.body.appendChild(btn);
+  window.__botsToggle = function () { btn.click(); }; window.__botsOn = function () { return on; };
   function label() { btn.innerHTML = ico('bots') + '<span>' + (on ? N + ' · ' + fps : N) + '</span>'; btn.title = on ? 'Вимкнути тест: ' + fps + ' FPS' : 'Тест: ' + N + ' людей у кімнаті'; btn.style.borderColor = on ? '#7ee08b' : '#8a7347'; }
   function free(L, x, z) { for (var i = 0; i < L.obst.length; i++) { var r = L.obst[i]; if (x > r.x1 - 0.4 && x < r.x2 + 0.4 && z > r.z1 - 0.4 && z < r.z2 + 0.4) return false; } return true; }
   function pick(L, b) { var i, x, z; for (i = 0; i < 30; i++) { x = L.bounds.x1 + Math.random() * (L.bounds.x2 - L.bounds.x1); z = L.bounds.z1 + Math.random() * (L.bounds.z2 - L.bounds.z1); if (free(L, x, z)) { b.tx = x; b.tz = z; return; } } b.tx = b.g.position.x; b.tz = b.g.position.z; }
@@ -6892,7 +7015,7 @@ window.__RB = RB;
   btn.addEventListener('click', function () { on = !on; if (!on) clear(); label(); });
   updaters.push(function () {
     var now = Date.now(); fc++; if (now - ft > 1000) { fps = Math.round(fc * 1000 / (now - ft)); fc = 0; ft = now; label(); }
-    btn.style.display = (isTeacher() && !modalOpen && cur && ROOMS[cur.id]) ? 'flex' : 'none';
+    btn.style.display = 'none'; window.__botsHere = !!(isTeacher() && cur && ROOMS[cur.id]);
     if (!on || !cur || !ROOMS[cur.id]) return;
     if (!bots[cur.id]) spawn(cur);
     var dt = Math.min(0.1, (now - (updaters.__bt || now)) / 1000); updaters.__bt = now;
