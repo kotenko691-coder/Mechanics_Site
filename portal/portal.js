@@ -393,24 +393,71 @@
     lec: { all: 'Лекцій', empty: 'Лекцій для цієї групи поки немає. Загляньте пізніше.' },
     prac: { all: 'Практичних', empty: 'Практичних робіт для цієї групи поки немає. Загляньте пізніше.' },
     extra: { all: 'Додатково', empty: 'Матеріалів поки немає. Загляньте пізніше.' },
-    zosh: { all: 'Зошит', empty: 'Зошитів поки немає. Загляньте пізніше.' }
+    zosh: { all: 'Зошит', empty: 'Зошитів поки немає. Загляньте пізніше.' },
+    test: { all: 'Тести', empty: 'Тестів поки немає. Загляньте пізніше.' }
   };
   var section = 'lec';
 
+  /* ---------- предмети групи ----------
+     Предмет файлу задається на початку назви: «[Опір матеріалів] Лекція 01. …».
+     Без такої мітки файл належить основному предмету групи.
+     «Додатково. …» на початку назви (після мітки) переносить файл у вкладку «Додатково». */
+  var SUBJ_DEFAULT = { 'Б-31': 'Будівельна механіка', 'Б-21': 'Теоретична механіка' };
+  var subject = '';
+  function curGroup() { return viewGroup || (me && me.student && me.student.group) || ''; }
+  function prepItems(list) {
+    var def = SUBJ_DEFAULT[curGroup()] || '';
+    (list || []).forEach(function (i) {
+      var t = String(i.title || '');
+      var m = /^\s*\[([^\]]{1,60})\]\s*/.exec(t);
+      if (m) { i.subject = m[1].trim(); t = t.slice(m[0].length); }
+      else if (i.subject == null) i.subject = def;
+      var x = /^Додатково\s*[.:]\s*/i.exec(t);
+      if (x) { i.section = 'extra'; t = t.slice(x[0].length); }
+      var y = /^Тести\s*[.:]\s*/i.exec(t);
+      if (y) { i.section = 'test'; t = t.slice(y[0].length); }
+      if (/^Зошит/i.test(t)) i.section = 'zosh';
+      i.title = t;
+    });
+    return list;
+  }
+  function subjectsOf(list) {
+    var seen = {}, out = [];
+    list.forEach(function (i) { var s = i.subject || ''; if (!seen[s]) { seen[s] = 1; out.push(s); } });
+    var def = SUBJ_DEFAULT[curGroup()] || '';
+    out.sort(function (a, b) { return (a === def ? -1 : b === def ? 1 : a.localeCompare(b, 'uk')); });
+    return out;
+  }
+  function inView(i) {
+    if ((i.section || 'lec') === 'extra') return true;
+    return !subject || (i.subject || '') === subject;
+  }
+
   function renderHome() {
-    items.forEach(function (i) { if (/^Зошит/i.test(String(i.title || ''))) i.section = 'zosh'; });
+    prepItems(items);
+    var subs = subjectsOf(items.filter(function (i) { return (i.section || 'lec') !== 'extra'; }));
+    if (subs.indexOf(subject) < 0) subject = subs.length > 1 ? subs[0] : '';
+    var sb = $('#subj');
+    if (sb) {
+      sb.hidden = subs.length < 2 || section === 'extra';
+      sb.innerHTML = subs.length < 2 ? '' : subs.map(function (s) {
+        return '<button type="button" data-subj="' + esc(s) + '" class="' + (s === subject ? 'on' : '') + '" aria-pressed="' + (s === subject) + '">' + esc(s || 'Інше') + '</button>';
+      }).join('');
+    }
     var doneAll = items.filter(function (i) { return i.done; }).length;
     $('#tower').innerHTML = tower(doneAll, items.length);
     var tabs = $('#tabs').querySelectorAll('button');
     Array.prototype.forEach.call(tabs, function (b) {
       var s = b.getAttribute('data-sec');
-      var n = items.filter(function (i) { return (i.section || 'lec') === s; }).length;
+      var n = items.filter(function (i) { return (i.section || 'lec') === s && inView(i); }).length;
       b.classList.toggle('on', s === section);
       b.setAttribute('aria-selected', s === section ? 'true' : 'false');
-      b.textContent = (s === 'lec' ? 'Лекції' : s === 'prac' ? 'Практичні роботи' : s === 'zosh' ? 'Зошит' : 'Додатково') + ' (' + n + ')';
-      if (s === 'extra' || s === 'zosh') b.hidden = !n;
+      b.textContent = (s === 'lec' ? 'Лекції' : s === 'prac' ? 'Практичні роботи' : s === 'zosh' ? 'Зошит' : s === 'test' ? 'Тести' : 'Додатково') + ' (' + n + ')';
+      if (s === 'extra' || s === 'zosh' || s === 'test') b.hidden = !n;
     });
-    var cur = items.filter(function (i) { return (i.section || 'lec') === section; });
+    var curBtn = $('#tabs').querySelector('button[data-sec="' + section + '"]');
+    if (curBtn && curBtn.hidden) { section = 'lec'; document.body.setAttribute('data-sec', section); return renderHome(); }
+    var cur = items.filter(function (i) { return (i.section || 'lec') === section && inView(i); });
     var done = cur.filter(function (i) { return i.done; }).length;
     $('#progress-text').textContent = cur.length
       ? 'Опрацьовано: ' + done + ' з ' + cur.length
@@ -421,12 +468,19 @@
       return;
     }
     list.innerHTML = items.map(function (it, i) {
-      if ((it.section || 'lec') !== section) return '';
+      if ((it.section || 'lec') !== section || !inView(it)) return '';
       return '<li class="' + (it.done ? 'done' : '') + '"><button type="button" data-i="' + i + '">' +
         '<span>' + esc(it.title) + '</span>' +
         '<span class="mark">' + (it.done ? 'опрацьовано' : 'не опрацьовано') + '</span></button></li>';
     }).join('');
   }
+
+  if ($('#subj')) $('#subj').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-subj]');
+    if (!b) return;
+    subject = b.getAttribute('data-subj');
+    renderHome();
+  });
 
   $('#tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-sec]');
@@ -453,7 +507,7 @@
     say('');
     current = it;
     $('#lec-title').textContent = it.title;
-    var backText = '← До списку ' + ((it.section || 'lec') === 'prac' ? 'практичних робіт' : (it.section === 'zosh' ? 'зошитів' : (it.section === 'extra' ? 'додаткових матеріалів' : 'лекцій')));
+    var backText = '← До списку ' + ((it.section || 'lec') === 'prac' ? 'практичних робіт' : (it.section === 'zosh' ? 'зошитів' : it.section === 'test' ? 'тестів' : (it.section === 'extra' ? 'додаткових матеріалів' : 'лекцій')));
     $('#lec-back-top').textContent = backText;
     $('#lec-back').textContent = backText.replace('← ', '');
     $('#lec-body').innerHTML = '<p class="muted">Завантаження лекції…</p>';
@@ -992,8 +1046,8 @@
     // теми для парт у кабінетах: назви лекцій і практичних групи поточного користувача
     lectures: function () {
       var strip = function (a) { return a.map(function (i) { return { id: i.id, title: String(i.title || ''), section: i.section || 'lec' }; }); };
-      if (items && items.length) return Promise.resolve(strip(items));
-      return api('lectures', { group: viewGroup }, true).then(function (r) { items = r.items || []; return strip(items); });
+      if (items && items.length) return Promise.resolve(strip(prepItems(items)));
+      return api('lectures', { group: viewGroup }, true).then(function (r) { items = r.items || []; return strip(prepItems(items)); });
     },
     // частини теми для телевізора: {notes, deck, pdf(base64)}
     lectureParts: function (id) {

@@ -395,6 +395,12 @@ form input:focus, form select:focus, .owner-bar select:focus { border-color: #00
 .tabs button.on { background: #fff; color: #000; border-bottom: 2px solid #000; }
 .tabs button:hover:not(.on) { background: #fff; color: #000; }
 
+/* перемикач предметів */
+.subj { display: flex; flex-wrap: wrap; gap: 8px; margin: -12px 0 24px; }
+.subj button { background: #fff; color: #555; border: 1px solid #d9d9d9; border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+.subj button.on { background: #000; color: #fff; border-color: #000; }
+.subj button:hover:not(.on) { border-color: #000; color: #000; }
+
 /* рейтинг */
 .rt-row { background: #fff; border: 0; border-bottom: 1px solid #f0f0f0; border-left: 0; border-radius: 0; }
 .rt-row.me { background: #f6f6f6; }
