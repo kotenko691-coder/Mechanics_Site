@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=58">
+    <link rel="stylesheet" href="portal.css?v=60">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -184,7 +184,15 @@
                 <div id="my-todo"></div>
                 <h3>Зроблено</h3>
                 <div id="my-done"></div>
-                <h3 id="my-grades-h">Мої оцінки</h3>
+                <p><button id="my-to-grades" class="btn btn-ghost" type="button">Мої оцінки в журналі →</button></p>
+            </div>
+        </section>
+
+        <!-- Мій журнал (оцінки студента) -->
+        <section id="v-grades" hidden>
+            <div class="card">
+                <h2>Мій журнал</h2>
+                <div id="gr-sum" class="my-sum"></div>
                 <div id="my-grades"></div>
             </div>
         </section>
@@ -206,6 +214,7 @@
                     <button type="button" data-at="check" data-j="1">Перевірка <span id="jr-cnt" class="adm-badge" hidden></span></button>
                     <button type="button" data-at="grade" data-j="1">Оцінити групу</button>
                     <button type="button" data-at="journal" data-j="1">Журнал</button>
+                    <button type="button" data-at="open" data-o="1" hidden>Відкриття матеріалів</button>
                     <button type="button" data-at="students">Студенти</button>
                     <button type="button" data-at="points">Бали й завдання</button>
                     <button type="button" data-at="settings">Код семестру</button>
@@ -271,6 +280,38 @@
                         </div>
                     </div>
                     <p id="jr-empty" class="muted" hidden>Оцінок поки немає.</p>
+                </div>
+
+                <!-- Відкриття матеріалів за датою -->
+                <div class="adm-pane" data-pane="open" hidden>
+                    <p class="adm-note">Поставте дату, і студенти побачать лекцію, практичну, зошит чи тест з цього дня. Без дати матеріал відкритий одразу. Ви як викладач бачите все.</p>
+                    <div id="op-groups" class="subj jr-groups" role="group" aria-label="Група"></div>
+                    <div class="adm-bar">
+                        <div class="fld"><label for="op-subj">Предмет</label><select id="op-subj"></select></div>
+                        <div class="fld fld-s"><label for="op-sec">Розділ</label><select id="op-sec"><option value="">Усе</option><option value="lec">Лекції</option><option value="prac">Практичні</option><option value="zosh">Зошит</option><option value="test">Тести</option><option value="extra">Додатково</option></select></div>
+                    </div>
+                    <details class="op-auto">
+                        <summary>Відкривати по черзі: розставити дати автоматично</summary>
+                        <div class="adm-bar">
+                            <div class="fld"><label for="op-from">Починаючи з</label><select id="op-from"></select></div>
+                            <div class="fld fld-s"><label for="op-start">Перша дата</label><input id="op-start" type="date"></div>
+                            <div class="fld fld-xs"><label for="op-step">Кожні (днів)</label><input id="op-step" type="number" min="1" max="60" value="7"></div>
+                            <div class="fld fld-xs"><label for="op-per">По скільки</label><input id="op-per" type="number" min="1" max="20" value="1"></div>
+                            <button id="op-fill" class="btn btn-ghost" type="button">Розставити дати</button>
+                        </div>
+                        <p class="muted">Дати ставляться за порядком у списку нижче, від вибраного матеріалу до кінця. Ви побачите їх у таблиці, а збережуться вони після «Зберегти».</p>
+                    </details>
+                    <div class="table-wrap">
+                        <table class="adm-table op-table">
+                            <thead><tr><th>Матеріал</th><th>Для студентів зараз</th><th>Відкрити з</th><th></th></tr></thead>
+                            <tbody id="op-body"></tbody>
+                        </table>
+                    </div>
+                    <p id="op-empty" class="muted" hidden>Для цієї групи матеріалів поки немає.</p>
+                    <div class="adm-save">
+                        <button id="op-save" class="btn" type="button">Зберегти</button>
+                        <span id="op-info" class="muted" aria-live="polite"></span>
+                    </div>
                 </div>
 
                 <!-- Студенти -->
@@ -352,7 +393,7 @@
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
-    <script src="portal.js?v=127"></script>
+    <script src="portal.js?v=129"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

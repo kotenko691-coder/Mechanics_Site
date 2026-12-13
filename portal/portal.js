@@ -35,7 +35,8 @@
     BAD_WORK: 'Напишіть назву роботи.',
     BAD_GRADE: 'Впишіть оцінку.',
     OWNER_PREVIEW: 'У режимі викладача це недоступно: здає лише студент.',
-    NOT_FOUND: 'Запис не знайдено. Оновіть сторінку.'
+    NOT_FOUND: 'Запис не знайдено. Оновіть сторінку.',
+    NOT_OPEN: 'Цей матеріал ще не відкрито. Викладач відкриє його пізніше.'
   };
 
   function esc(s) {
@@ -164,7 +165,7 @@
   });
 
   /* ---------- показ екранів і повідомлень ---------- */
-  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task', 'v-calc', 'v-test', 'v-my'];
+  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task', 'v-calc', 'v-test', 'v-my', 'v-grades'];
 
   var BG_THEME = { 'v-rating': 'city', 'v-tasks': 'gears', 'v-task': 'gears', 'v-admin': 'grid', 'v-calc': 'gears' };
 
@@ -494,7 +495,8 @@
       if ((it.section || 'lec') !== section || !inView(it)) return '';
       return '<li class="' + (it.done ? 'done' : '') + '"><button type="button" data-i="' + i + '">' +
         '<span>' + esc(it.title) + '</span>' +
-        '<span class="mark">' + (it.done ? 'опрацьовано' : 'не опрацьовано') + '</span></button></li>';
+        '<span class="mark">' + (it.done ? 'опрацьовано' : 'не опрацьовано') + '</span>' +
+        (me && me.isOwner && it.open && !openNow(it.open) ? '<span class="mark mark-shut">студентам: ' + esc(openText(it.open)) + '</span>' : '') + '</button></li>';
     }).join('');
   }
 
@@ -1039,11 +1041,7 @@
   $('#nav-journal').addEventListener('click', function (e) {
     e.preventDefault(); say('');
     if (me && me.isOwner) { admWant = 'journal'; if (curView === 'v-admin') setAdmTab('journal'); else showAdmin(); return; }
-    var need = items.length ? Promise.resolve(null) : api('lectures', { group: '' }, true).then(function (r) { items = r.items; cacheSave(); });
-    Promise.all([need, loadMy()]).then(function () {
-      renderMy(); show('v-my');
-      var h = $('#my-grades-h'); if (h && h.scrollIntoView) h.scrollIntoView({ block: 'start' });
-    }).catch(fail);
+    showGrades();
   });
 
   /* ---------- завдання ---------- */
@@ -1262,13 +1260,14 @@
     if (t) return t;
     try { t = localStorage.getItem('admTab') || ''; } catch (err) {}
     var ok = $('#adm-tabs').querySelector('button[data-at="' + t + '"]');
-    if (!t || !ok || (ok.getAttribute('data-j') && !jOn())) t = jOn() ? 'check' : 'students';
+    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn())) t = jOn() ? 'check' : 'students';
     return t;
   }
   function setAdmTab(t) {
     var btns = $('#adm-tabs').querySelectorAll('button');
     Array.prototype.forEach.call(btns, function (b) {
       if (b.getAttribute('data-j')) b.hidden = !jOn();
+      if (b.getAttribute('data-o')) b.hidden = !oOn();
       b.className = b.getAttribute('data-at') === t ? 'on' : '';
       b.setAttribute('aria-selected', b.getAttribute('data-at') === t ? 'true' : 'false');
     });
@@ -1279,6 +1278,10 @@
     try { localStorage.setItem('admTab', t); } catch (err) {}
     if (t === 'grade' && jr) jrGrid();
     if (t === 'journal' && jr) renderJournalView();
+    if (t === 'open') {
+      me.groups.forEach(function (g) { if (!Object.keys(opDirty).some(function (k) { return k.indexOf(g + '|') === 0; })) { delete grpAll[g]; delete jrItems[g]; } });
+      renderOpen();
+    }
   }
   $('#adm-tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-at]');
@@ -1683,6 +1686,18 @@
       '<div><b>' + grades.length + '</b><span>оцінок</span></div>';
     $('#my-todo').innerHTML = todo || '<p class="muted">Усе зроблено. Нові завдання з’являться тут.</p>';
     $('#my-done').innerHTML = done || '<p class="muted">Поки нічого. Почніть із тесту або лекції зі списку вище.</p>';
+    myLeft = { todo: todoN };
+  }
+
+  // «Мій журнал»: оцінки студента за предметами й видами робіт
+  var myLeft = { todo: 0 };
+  function renderGrades() {
+    var grades = (myData && myData.grades) || [];
+    var waitN = ((myData && myData.works) || []).filter(function (w) { return w.state !== 'перевірено'; }).length;
+    $('#gr-sum').innerHTML =
+      '<div><b>' + grades.length + '</b><span>оцінок</span></div>' +
+      '<div><b>' + waitN + '</b><span>на перевірці</span></div>' +
+      '<button type="button" id="gr-to-my"><b>' + myLeft.todo + '</b><span>треба зробити →</span></button>';
     if (!grades.length) { $('#my-grades').innerHTML = '<p class="muted">Оцінок поки немає. Тут з’являться бали за тести й оцінки викладача.</p>'; return; }
     var bySubj = {};
     grades.forEach(function (g) { (bySubj[g.subject || 'Інше'] = bySubj[g.subject || 'Інше'] || []).push(g); });
@@ -1703,6 +1718,13 @@
     if (b && items[+b.getAttribute('data-open')]) openLecture(items[+b.getAttribute('data-open')]);
   });
   $('#nav-my').addEventListener('click', function (e) { e.preventDefault(); showMy(); });
+  $('#my-to-grades').addEventListener('click', function () { showGrades(); });
+  $('#v-grades').addEventListener('click', function (e) { if (e.target.closest('#gr-to-my')) showMy(); });
+  function showGrades() {
+    say('');
+    var need = items.length ? Promise.resolve(null) : api('lectures', { group: '' }, true).then(function (r) { items = r.items; cacheSave(); });
+    Promise.all([need, loadMy()]).then(function () { renderMy(); renderGrades(); show('v-grades'); }).catch(fail);
+  }
   $('#home-todo').addEventListener('click', function () { showMy(); });
 
   function homeTodo() {
@@ -1941,7 +1963,7 @@
   });
 
   /* --- журнал групи: хто що здав, хто що винен --- */
-  var jrG = '', jrItems = {}, jrLoading = {};
+  var jrG = '', jrItems = {};
   function jrGroup() {
     if (me.groups.indexOf(jrG) < 0) {
       var st = '';
@@ -1950,24 +1972,34 @@
     }
     return jrG;
   }
-  // роботи, які є на сайті для групи: практичні, зошити, тести
-  function jrLoadItems(g) {
-    if (!g || jrItems[g] || jrLoading[g]) return jrLoading[g] || Promise.resolve(jrItems[g] || null);
-    jrLoading[g] = api('lectures', { group: g }, true).then(function (r) {
+  // усі матеріали групи (як їх бачить викладач), з датами відкриття
+  var grpAll = {}, grpWait = {};
+  function grpLoad(g) {
+    if (grpAll[g]) return Promise.resolve(grpAll[g]);
+    if (grpWait[g]) return grpWait[g];
+    grpWait[g] = api('lectures', { group: g }, true).then(function (r) {
       var list = JSON.parse(JSON.stringify((r && r.items) || [])), keep = viewGroup;
       viewGroup = g;
       try { prepItems(list); } finally { viewGroup = keep; }
-      jrItems[g] = list.filter(function (i) { var s = i.section || 'lec'; return s === 'prac' || s === 'zosh' || s === 'test'; })
-        .map(function (i, n) { return { tid: i.section === 'test' ? 'test|' + i.id : '', kind: i.section, title: i.title, subj: i.subject || '', n: n }; });
-      delete jrLoading[g];
-      return jrItems[g];
+      list.forEach(function (i, n) { i.n = n; i.section = i.section || 'lec'; i.open = i.open || ''; });
+      delete grpWait[g];
+      grpAll[g] = list;
+      return list;
     }).catch(function (err) {
-      delete jrLoading[g];
+      delete grpWait[g];
       if (err && err.message === 'AUTH') fail(err);
-      jrItems[g] = [];
+      return null;
+    });
+    return grpWait[g];
+  }
+  // роботи, які вже відкриті студентам: практичні, зошити, тести
+  function jrLoadItems(g) {
+    if (!g || jrItems[g]) return Promise.resolve(jrItems[g] || null);
+    return grpLoad(g).then(function (list) {
+      jrItems[g] = (list || []).filter(function (i) { return i.section === 'prac' || i.section === 'zosh' || i.section === 'test'; })
+        .map(function (i) { return { tid: i.section === 'test' ? 'test|' + i.id : '', kind: i.section, title: i.title, subj: i.subject || '', n: i.n, open: i.open || '' }; });
       return jrItems[g];
     });
-    return jrLoading[g];
   }
   function jrRenderGroups() {
     var g = jrGroup();
@@ -1983,7 +2015,7 @@
   // таблиця групи: стовпці — роботи, рядки — студенти
   function matrixFor(g, sb, kd) {
     var its = (jrItems[g] || []).filter(function (i) { return (!sb || same(i.subj, sb)) && (!kd || i.kind === kd); });
-    var cols = its.map(function (i) { return { key: 'i' + i.n, tid: i.tid, kind: i.kind, title: i.title, subj: i.subj, need: true, n: i.n }; });
+    var cols = its.map(function (i) { return { key: 'i' + i.n, tid: i.tid, kind: i.kind, title: i.title, subj: i.subj, need: openNow(i.open), n: i.n }; });
     function colOf(x) {
       var k = gKind(x), w = String(x.work || ''), t = w.replace(/^Тест:\s*/i, ''), c, i;
       for (i = 0; i < cols.length; i++) {
@@ -2005,6 +2037,11 @@
     jr.works.forEach(function (w) {
       if (w.group !== g || w.state === 'перевірено' || (sb && !same(w.subject, sb))) return;
       for (var i = 0; i < cols.length; i++) if (!cols[i].tid && same(cols[i].subj, w.subject) && same(cols[i].title, w.work)) { wait[w.email + '|' + cols[i].key] = w; return; }
+    });
+    // ще не відкриті студентам роботи без жодної оцінки в таблицю не йдуть
+    cols = cols.filter(function (c) {
+      if (c.need) return true;
+      return Object.keys(cells).concat(Object.keys(wait)).some(function (k) { return k.slice(k.lastIndexOf('|') + 1) === c.key; });
     });
     cols.sort(function (a, b) { return kindIdx(a.kind) - kindIdx(b.kind) || a.n - b.n || (a.d || 0) - (b.d || 0); });
     var known = {}, studs = activeIn(g).map(function (s) { known[s.email] = 1; return { email: s.email, name: s.name }; });
@@ -2074,7 +2111,7 @@
     var debtors = m.studs.filter(function (s) { return s.debt.length; }).length;
     var waitN = m.studs.reduce(function (a, s) { return a + s.wait; }, 0);
     var need = m.cols.filter(function (c) { return c.need; }).length;
-    $('#jr-sum').innerHTML = '<b>' + esc(g) + '</b>: ' + plural(m.n, 'студент', 'студенти', 'студентів') + ' · ' + plural(need, 'робота', 'роботи', 'робіт') + ' на сайті' +
+    $('#jr-sum').innerHTML = '<b>' + esc(g) + '</b>: ' + plural(m.n, 'студент', 'студенти', 'студентів') + ' · ' + plural(need, 'робота відкрита', 'роботи відкриті', 'робіт відкрито') + ' студентам' +
       (need ? ' · <span class="' + (debtors ? 'jr-c-miss' : 'jr-c-ok') + '">' + (debtors ? 'мають борги: ' + debtors : 'боргів немає') + '</span>' : '') +
       (waitN ? ' · <span class="jr-c-wait">чекають перевірки: ' + waitN + '</span>' : '');
     var studs = m.studs.filter(function (s) {
@@ -2113,7 +2150,7 @@
     if (!c) { box.hidden = true; return; }
     box.innerHTML = '<button type="button" class="jr-who-x" aria-label="Закрити">×</button><b>' + esc(colName(c, m)) + '</b>: ' +
       (c.need ? (c.miss.length ? 'не здали ' + c.miss.length + ' з ' + m.n + ': ' + esc(c.miss.join(', ')) : 'здали всі ' + m.n + '.') :
-        'здали ' + c.done + ' з ' + m.n + '. Цієї роботи немає на сайті, тому відсутні оцінки не рахуються як борги.');
+        'здали ' + c.done + ' з ' + m.n + '. Ця робота ще не відкрита студентам або її немає на сайті, тому відсутні оцінки не рахуються як борги.');
     box.hidden = false;
   }
   $('#jr-groups').addEventListener('click', function (e) {
@@ -2132,7 +2169,12 @@
   $('#jr-fsubj').addEventListener('change', function () { jrWho = ''; renderJournalView(); });
   $('#jr-fkind').addEventListener('change', function () { jrWho = ''; renderJournalView(); });
   $('#jr-search').addEventListener('input', renderJournalView);
-  $('#jr-debt').addEventListener('change', renderJournalView);
+  function jrCsvLabels() {
+    var d = $('#jr-debt').checked;
+    $('#jr-csv').textContent = d ? 'Скачати боржників групи' : 'Скачати журнал групи';
+    $('#jr-csv-all').textContent = d ? 'Скачати боржників усіх груп' : 'Скачати всі групи';
+  }
+  $('#jr-debt').addEventListener('change', function () { jrCsvLabels(); renderJournalView(); });
   $('#jr-mode').addEventListener('change', function () {
     try { localStorage.setItem('jrMode', $('#jr-mode').value); } catch (err) {}
     renderJournalView();
@@ -2140,13 +2182,17 @@
 
   /* --- вивантаження журналу в таблицю --- */
   function csvCell(v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  function csvGroup(m) {
-    var lines = [['', ''].concat(m.cols.map(function (c, i) { return i && m.cols[i - 1].kind === c.kind ? '' : kindName(c.kind); }), ['Підсумок', ''])];
-    lines.push(['№', 'Студент'].concat(m.cols.map(function (c) { return colName(c, m); }), ['Борги', 'На перевірці']));
-    m.studs.forEach(function (s, i) {
-      lines.push([i + 1, s.name + (s.gone ? ' (не в списку)' : '')].concat(m.cols.map(function (c) { return cellVal(m, s, c).t; }), [s.debt.length, s.wait]));
+  function csvGroup(m, debtOnly) {
+    var studs = debtOnly ? m.studs.filter(function (s) { return s.debt.length; }) : m.studs;
+    var extra = debtOnly ? ['Що не здано'] : [];
+    var lines = [['', ''].concat(m.cols.map(function (c, i) { return i && m.cols[i - 1].kind === c.kind ? '' : kindName(c.kind); }), ['Підсумок', ''], extra.map(function () { return ''; }))];
+    lines.push(['№', 'Студент'].concat(m.cols.map(function (c) { return colName(c, m); }), ['Борги', 'На перевірці'], extra));
+    studs.forEach(function (s, i) {
+      lines.push([i + 1, s.name + (s.gone ? ' (не в списку)' : '')].concat(m.cols.map(function (c) { return cellVal(m, s, c).t; }), [s.debt.length, s.wait],
+        debtOnly ? [s.debt.map(function (c) { return colName(c, m); }).join(', ')] : []));
     });
-    lines.push(['', 'Здали'].concat(m.cols.map(function (c) { return c.need ? c.done + ' з ' + m.n : ''; }), ['', '']));
+    if (debtOnly && !studs.length) lines.push(['', 'Боргів немає']);
+    if (!debtOnly) lines.push(['', 'Здали'].concat(m.cols.map(function (c) { return c.need ? c.done + ' з ' + m.n : ''; }), ['', '']));
     return lines.map(function (l) { return l.map(csvCell).join(';'); });
   }
   function today() { return fmtDate(new Date()); }
@@ -2162,25 +2208,153 @@
     if (!jr) return;
     var g = jrGroup(), sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value;
     jrLoadItems(g).then(function () {
-      var m = matrixFor(g, sb, kd);
-      saveCsv('Журнал ' + g + (sb ? ' ' + sb : '') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv',
-        [csvCell('Журнал: ' + g + (sb ? ', ' + sb : '') + ', станом на ' + today())].concat(csvGroup(m)));
+      var m = matrixFor(g, sb, kd), dOnly = $('#jr-debt').checked;
+      saveCsv((dOnly ? 'Борги ' : 'Журнал ') + g + (sb ? ' ' + sb : '') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv',
+        [csvCell((dOnly ? 'Боржники: ' : 'Журнал: ') + g + (sb ? ', ' + sb : '') + ', станом на ' + today())].concat(csvGroup(m, dOnly)));
     });
   });
   $('#jr-csv-all').addEventListener('click', function () {
     if (!jr) return;
-    var kd = $('#jr-fkind').value;
+    var kd = $('#jr-fkind').value, dOnly = $('#jr-debt').checked;
     Promise.all(me.groups.map(jrLoadItems)).then(function () {
       var lines = [];
       me.groups.forEach(function (g) {
         var sb = SUBJ_DEFAULT[g] || '';
         var m = matrixFor(g, sb, kd);
         if (lines.length) lines.push('', '');
-        lines.push(csvCell('Журнал: ' + g + (sb ? ', ' + sb : '') + ', станом на ' + today()));
-        lines = lines.concat(csvGroup(m));
+        lines.push(csvCell((dOnly ? 'Боржники: ' : 'Журнал: ') + g + (sb ? ', ' + sb : '') + ', станом на ' + today()));
+        lines = lines.concat(csvGroup(m, dOnly));
       });
-      saveCsv('Журнал усі групи' + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv', lines);
+      saveCsv((dOnly ? 'Борги усі групи' : 'Журнал усі групи') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv', lines);
     });
+  });
+
+  /* --- відкриття матеріалів за датою --- */
+  function oOn() { return !!(me && me.opening); }
+  function isoDay(d) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function fmtDay(v) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : String(v || ''); }
+  function openNow(v) { return !v || (v !== 'закрито' && v <= isoDay(new Date())); }
+  function openText(v) { return !v ? 'відкрито' : v === 'закрито' ? 'закрито' : openNow(v) ? 'відкрито з ' + fmtDay(v) : 'відкриється ' + fmtDay(v); }
+  function openCls(v) { return openNow(v) ? 'op-open' : v === 'закрито' ? 'op-closed' : 'op-wait'; }
+  var SEC_ORDER = ['lec', 'prac', 'zosh', 'test', 'extra'];
+  var SEC_ONE = { lec: 'Лекція', prac: 'Практична', zosh: 'Зошит', test: 'Тест', extra: 'Додатково' };
+  var opG = '', opDirty = {};
+  function opGroup() { if (me.groups.indexOf(opG) < 0) opG = jrGroup(); return opG; }
+  function opVal(g, i) { var k = g + '|' + i.id; return opDirty.hasOwnProperty(k) ? opDirty[k] : (i.open || ''); }
+  function opRows(g) {
+    var sb = $('#op-subj').value, sc = $('#op-sec').value;
+    return (grpAll[g] || []).filter(function (i) { return (!sb || (i.subject || '') === sb) && (!sc || i.section === sc); })
+      .sort(function (a, b) { return SEC_ORDER.indexOf(a.section) - SEC_ORDER.indexOf(b.section) || a.n - b.n; });
+  }
+  function opInfo() {
+    var n = Object.keys(opDirty).length;
+    $('#op-save').textContent = n ? 'Зберегти зміни (' + n + ')' : 'Зберегти';
+    if (n) $('#op-info').textContent = 'Зміни ще не збережені.';
+  }
+  function renderOpen() {
+    if (!oOn()) return;
+    var g = opGroup();
+    $('#op-groups').innerHTML = me.groups.map(function (x) {
+      return '<button type="button" data-og="' + esc(x) + '"' + (x === g ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + esc(x) + '</button>';
+    }).join('');
+    if (!grpAll[g]) {
+      $('#op-body').innerHTML = ''; $('#op-empty').hidden = true;
+      $('#op-info').textContent = 'Завантажую матеріали групи…';
+      grpLoad(g).then(function (l) {
+        if (opGroup() !== g || admTab !== 'open') return;
+        if (!l) { $('#op-info').textContent = 'Не вдалося завантажити матеріали. Спробуйте ще раз.'; return; }
+        $('#op-info').textContent = ''; renderOpen();
+      });
+      return;
+    }
+    var subs = {};
+    grpAll[g].forEach(function (i) { subs[i.subject || ''] = 1; });
+    var sl = Object.keys(subs).sort(function (a, b) { return a.localeCompare(b, 'uk'); });
+    setSel($('#op-subj'), (sl.length > 1 ? '<option value="">Усі предмети</option>' : '') +
+      sl.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s || 'Без предмета') + '</option>'; }).join(''),
+      $('#op-subj').value, SUBJ_DEFAULT[g] || sl[0] || '');
+    var rows = opRows(g);
+    $('#op-empty').hidden = rows.length > 0;
+    $('#op-body').innerHTML = rows.map(function (i) {
+      var v = opVal(g, i), dirty = opDirty.hasOwnProperty(g + '|' + i.id);
+      return '<tr data-id="' + esc(i.id) + '"' + (dirty ? ' class="op-changed"' : '') + '><td><span class="op-kind">' + esc(SEC_ONE[i.section] || '') + '</span> ' + esc(i.title) + '</td>' +
+        '<td class="op-st ' + openCls(v) + '">' + esc(openText(v)) + '</td>' +
+        '<td><input class="op-d" type="date" value="' + (/^\d{4}-/.test(v) ? v : '') + '" aria-label="Відкрити з: ' + esc(i.title) + '"></td>' +
+        '<td class="op-act"><button type="button" data-op="now">Відкрити зараз</button> <button type="button" data-op="close">Закрити</button></td></tr>';
+    }).join('');
+    var fromKeep = $('#op-from').value;
+    setSel($('#op-from'), rows.map(function (i, n) { return '<option value="' + n + '">' + esc((SEC_ONE[i.section] || '') + ': ' + i.title) + '</option>'; }).join(''), fromKeep, '0');
+    if (!$('#op-start').value) $('#op-start').value = isoDay(new Date());
+    opInfo();
+  }
+  function opSet(id, v) {
+    var g = opGroup(), it = null;
+    (grpAll[g] || []).forEach(function (i) { if (i.id === id) it = i; });
+    if (!it) return;
+    var k = g + '|' + id;
+    if (v === (it.open || '')) delete opDirty[k]; else opDirty[k] = v;
+  }
+  $('#op-groups').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-og]');
+    if (!b) return;
+    opG = b.getAttribute('data-og');
+    $('#op-subj').innerHTML = ''; $('#op-from').innerHTML = '';
+    renderOpen();
+  });
+  $('#op-subj').addEventListener('change', function () { $('#op-from').innerHTML = ''; renderOpen(); });
+  $('#op-sec').addEventListener('change', function () { $('#op-from').innerHTML = ''; renderOpen(); });
+  $('#op-body').addEventListener('change', function (e) {
+    var inp = e.target.closest('.op-d');
+    if (!inp) return;
+    opSet(inp.closest('tr').getAttribute('data-id'), inp.value || '');
+    renderOpen();
+  });
+  $('#op-body').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-op]');
+    if (!b) return;
+    opSet(b.closest('tr').getAttribute('data-id'), b.getAttribute('data-op') === 'close' ? 'закрито' : '');
+    renderOpen();
+  });
+  $('#op-fill').addEventListener('click', function () {
+    var g = opGroup(), rows = opRows(g), from = +$('#op-from').value || 0;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('#op-start').value || '');
+    if (!m) { say('Вкажіть першу дату.', true); return; }
+    var step = Math.max(1, Math.min(60, parseInt($('#op-step').value, 10) || 7));
+    var per = Math.max(1, Math.min(20, parseInt($('#op-per').value, 10) || 1));
+    var n = 0;
+    rows.slice(from).forEach(function (i, j) {
+      var d = new Date(+m[1], +m[2] - 1, +m[3] + Math.floor(j / per) * step);
+      opSet(i.id, isoDay(d)); n++;
+    });
+    renderOpen();
+    $('#op-info').textContent = 'Дати розставлено: ' + n + '. Перевірте й натисніть «Зберегти».';
+  });
+  $('#op-save').addEventListener('click', function () {
+    var by = {};
+    Object.keys(opDirty).forEach(function (k) {
+      var i = k.indexOf('|'), g = k.slice(0, i), id = k.slice(i + 1), t = '';
+      (grpAll[g] || []).forEach(function (x) { if (x.id === id) t = x.title; });
+      (by[g] = by[g] || []).push({ id: id, open: opDirty[k], title: t });
+    });
+    var gs = Object.keys(by);
+    if (!gs.length) { $('#op-info').textContent = 'Змін немає.'; return; }
+    var total = 0;
+    gs.reduce(function (p, g) {
+      return p.then(function () {
+        return api('admin_open', { group: g, list: by[g] }).then(function (r) {
+          var om = (r && r.open) || {};
+          (grpAll[g] || []).forEach(function (x) { x.open = om[x.id] || ''; });
+          delete jrItems[g];
+          if (viewGroup === g && items && items.length) { items.forEach(function (x) { if (om.hasOwnProperty(x.id) || x.open) x.open = om[x.id] || ''; }); cacheSave(); if (curView === 'v-home') renderHome(); }
+          by[g].forEach(function (x) { delete opDirty[g + '|' + x.id]; });
+          total += by[g].length;
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      renderOpen();
+      $('#op-info').textContent = 'Збережено: ' + total + '. Студенти бачать матеріали за новими датами.';
+      say('Дати відкриття збережено: ' + total + '.');
+    }).catch(function (err) { renderOpen(); fail(err); });
   });
 
   $('#jr-body').addEventListener('click', function (e) {

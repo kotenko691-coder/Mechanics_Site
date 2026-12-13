@@ -668,3 +668,26 @@ html.themed .jr-matrix tbody tr:hover td { background: var(--t-soft); }
 html.themed .jr-scroll .jr-matrix thead th, html.themed .jr-matrix tfoot td { background: var(--t-bg); color: var(--t-fg); }
 html.themed .jr-who { background: var(--t-soft); border-color: var(--t-fg); color: var(--t-fg); }
 html.themed .jr-c-wait, html.themed .jr-c-miss { background: var(--t-soft); }
+/* відкриття матеріалів за датою */
+.op-auto { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid #e3e3e3; border-radius: 6px; }
+.op-auto summary { cursor: pointer; font-weight: 700; }
+.op-auto .adm-bar { margin-top: 10px; align-items: flex-end; }
+.op-table td { vertical-align: middle; }
+.op-kind { display: inline-block; font-size: 0.78rem; color: #6b6b6b; min-width: 6.5em; }
+.op-st { white-space: nowrap; font-weight: 700; }
+.op-open { color: #1f6f3a; }
+.op-wait { color: #8a5a00; }
+.op-closed { color: #b3261e; }
+.op-table tr.op-changed td { background: #fff8e1; }
+.op-act { white-space: nowrap; }
+.op-act button { font-size: 0.85rem; }
+.op-d { font: inherit; padding: 4px 6px; }
+.lec-list .mark-shut { color: #8a5a00; }
+html.themed .op-table tr.op-changed td { background: var(--t-soft); }
+html.themed .op-auto { border-color: var(--t-fg); }
+html.themed .op-kind, html.themed .op-open, html.themed .op-wait, html.themed .op-closed, html.themed .lec-list .mark-shut { color: var(--t-fg); }
+html.themed .op-d { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-fg); }
+/* мій журнал (студент) */
+.my-sum > button { flex: 1 1 120px; text-align: left; font: inherit; cursor: pointer; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; }
+.my-sum > button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+html.themed .my-sum > button { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-fg); }
