@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=55">
+    <link rel="stylesheet" href="portal.css?v=56">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -19,6 +19,7 @@
     <nav>
         <a href="../index.html">← На сайт</a>
         <a href="#" id="nav-home" hidden>Матеріали</a>
+        <a href="#" id="nav-my" hidden>Мої справи</a>
         <a href="#" id="nav-tasks" hidden>Завдання</a>
         <a href="#" id="nav-rating" hidden>Рейтинг</a>
         <a href="#" id="nav-calc" hidden>Калькулятори</a>
@@ -62,6 +63,7 @@
         <section id="v-home" hidden>
             <div class="card">
                 <h2 id="home-title">Матеріали</h2>
+                <button type="button" id="home-todo" class="home-todo" hidden></button>
                 <div id="owner-bar" class="owner-bar" hidden>
                     <label for="owner-group">Переглядаєте як група:</label>
                     <select id="owner-group"></select>
@@ -146,11 +148,36 @@
                 </div>
                 <h2 id="lec-title"></h2>
                 <div id="lec-body"></div>
+                <div id="wk-box" class="wk-box" hidden></div>
                 <div class="lec-actions lec-bottom">
                     <button class="btn btn-ghost" id="lec-full" type="button" hidden>На весь екран</button>
                     <button class="btn" id="lec-done" type="button">Я опрацював(ла) цю тему</button>
                     <button class="btn btn-ghost" id="lec-back" type="button">До списку лекцій</button>
                 </div>
+            </div>
+        </section>
+
+        <!-- Тест -->
+        <section id="v-test" hidden>
+            <div class="card">
+                <div class="lec-actions lec-top"><button class="btn btn-ghost" id="tq-back" type="button">← До списку тестів</button></div>
+                <h2 id="tq-title"></h2>
+                <p id="tq-sub" class="muted"></p>
+                <div id="tq-box"></div>
+            </div>
+        </section>
+
+        <!-- Мої справи -->
+        <section id="v-my" hidden>
+            <div class="card">
+                <h2>Мої справи</h2>
+                <div id="my-sum" class="my-sum"></div>
+                <h3>Треба зробити</h3>
+                <div id="my-todo"></div>
+                <h3>Зроблено</h3>
+                <div id="my-done"></div>
+                <h3>Мої оцінки</h3>
+                <div id="my-grades"></div>
             </div>
         </section>
 
@@ -162,6 +189,33 @@
                     <a id="adm-sheet" href="#" target="_blank" rel="noopener">Таблиця студентів</a> ·
                     <a id="adm-folder" href="#" target="_blank" rel="noopener">Папка з лекціями на Диску</a>
                 </p>
+                <div id="jr-wrap" class="jr-wrap" hidden>
+                    <h3>Журнал</h3>
+                    <h4>Роботи на перевірку <span id="jr-cnt"></span></h4>
+                    <p class="muted">Фото й файли, які студенти здали з практичних і зошитів. Після оцінки робота зникає з цього списку, а оцінка з’являється у студента.</p>
+                    <div id="jr-works"></div>
+                    <h4>Поставити оцінку вручну</h4>
+                    <p class="muted">Наприклад, за контрольну, яку студенти писали на парі.</p>
+                    <form id="jr-form" class="code-form">
+                        <select id="jr-group" aria-label="Група"></select>
+                        <select id="jr-student" aria-label="Студент"></select>
+                        <input id="jr-subject" type="text" list="jr-subjects" maxlength="60" placeholder="Предмет" aria-label="Предмет" autocomplete="off">
+                        <datalist id="jr-subjects"></datalist>
+                        <input id="jr-work" type="text" maxlength="150" placeholder="Робота" aria-label="Робота" autocomplete="off">
+                        <input id="jr-grade" type="text" maxlength="20" placeholder="Оцінка" aria-label="Оцінка" autocomplete="off" style="max-width:120px">
+                        <input id="jr-comment" type="text" maxlength="500" placeholder="Коментар (необов’язково)" aria-label="Коментар" autocomplete="off">
+                        <button class="btn" type="submit">Поставити оцінку</button>
+                    </form>
+                    <h4>Усі оцінки</h4>
+                    <p><label for="jr-filter">Група: </label><select id="jr-filter" aria-label="Фільтр журналу за групою"></select></p>
+                    <div class="table-wrap">
+                        <table class="adm-table">
+                            <thead><tr><th>Студент</th><th>Група</th><th>Предмет</th><th>Робота</th><th>Оцінка</th><th>Коментар</th><th>Дата</th><th></th></tr></thead>
+                            <tbody id="jr-body"></tbody>
+                        </table>
+                    </div>
+                    <p id="jr-empty" class="muted" hidden>Оцінок поки немає.</p>
+                </div>
                 <form id="code-form" class="code-form">
                     <label for="adm-code">Код семестру</label>
                     <input id="adm-code" type="text" maxlength="40">
@@ -228,7 +282,7 @@
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
-    <script src="portal.js?v=124"></script>
+    <script src="portal.js?v=125"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

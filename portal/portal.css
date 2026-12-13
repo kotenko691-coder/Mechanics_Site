@@ -518,3 +518,41 @@ body:has(#v-login) header h1 { font-size: clamp(28px, 4vw, 42px); margin-bottom:
 @media (max-width: 640px) { body:has(#v-login) header { min-height: 170px; padding: 70px 18px 20px; } }
 .calc-list a.tk-card { color: #000; text-decoration: none; }
 .lec-bottom #lec-full, .lec-bottom #lec-done { display: none !important; }
+
+/* ---------- журнал: тести, здача робіт, мої справи ---------- */
+.home-todo { display: block; width: 100%; text-align: left; margin: 0 0 14px; padding: 12px 16px; border: 2px solid var(--ink); background: var(--sheet); color: var(--ink); font: inherit; font-weight: 700; border-radius: var(--radius); cursor: pointer; }
+.home-todo:hover { background: var(--amber-soft); }
+.tq-note { background: var(--paper); border-left: 4px solid var(--ink); padding: 10px 14px; margin: 0 0 16px; }
+.tq-q { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 8px; margin: 0 0 14px; }
+.tq-q legend { padding: 0 6px; font-weight: 600; color: var(--ink); line-height: 1.45; }
+.tq-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin: 4px 0; border-radius: var(--radius); cursor: pointer; font-weight: 400; }
+.tq-opt:hover { background: var(--paper); }
+.tq-opt input { margin-top: 4px; flex: none; width: 18px; height: 18px; accent-color: #000; }
+.tq-opt:has(input:checked) { background: var(--amber-soft); }
+.tq-l { flex: none; font-weight: 700; min-width: 1.2em; }
+.tq-result { display: flex; align-items: center; gap: 18px; padding: 18px 20px; background: var(--ink); color: #fff; border-radius: var(--radius); margin: 8px 0; }
+.tq-result b { font-size: 40px; line-height: 1; font-weight: 800; white-space: nowrap; }
+.tq-result span { font-size: 16px; }
+.wk-box { margin-top: 24px; padding: 16px 18px; border: 2px solid var(--ink); border-radius: var(--radius); background: var(--sheet); }
+.wk-box h3 { margin: 0 0 8px; }
+.wk-state { font-weight: 600; }
+.wk-pick { display: inline-block; margin: 6px 0; cursor: pointer; }
+.wk-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.wk-list li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--paper); border-radius: var(--radius); overflow-wrap: anywhere; }
+.wk-list .btn { margin: 0; padding: 4px 10px; font-size: 13px; }
+.my-sum { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
+.my-sum > div { flex: 1 1 120px; background: var(--ink); color: #fff; border-radius: var(--radius); padding: 12px 14px; }
+.my-sum b { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; }
+.my-sum span { font-size: 14px; opacity: .85; }
+#v-my h3 { margin: 24px 0 8px; color: var(--ink); }
+.my-subj { margin: 14px 0 6px; color: var(--ink); }
+.my-kind { margin: 10px 0 6px; font-weight: 700; color: var(--steel); }
+.my-done .mark { color: #1e7e46; font-weight: 600; }
+.my-lec { margin: 10px 0; }
+.my-lec summary { cursor: pointer; font-weight: 600; }
+.jr-wrap { margin: 8px 0 26px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+.jr-wrap h4 { margin: 16px 0 6px; color: var(--ink); }
+.jr-work { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0; }
+.jr-files { margin: 6px 0; display: flex; gap: 12px; flex-wrap: wrap; }
+.jr-gr { margin: 6px 0 0; }
+.jr-gr input { flex: 1 1 200px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 3px; font-size: 15px; }
