@@ -2085,7 +2085,9 @@
     var g = jrGroup(), mode = $('#jr-mode').value;
     $('#jr-grid-view').hidden = mode !== 'grid';
     $('#jr-list-view').hidden = mode !== 'list';
+    $('#jr-stud-view').hidden = mode !== 'stud';
     $('#jr-debt').parentNode.hidden = mode !== 'grid';
+    $('#jr-search').parentNode.hidden = mode === 'stud';
     var q = ($('#jr-search').value || '').trim().toLowerCase();
     if (mode === 'list') {
       $('#jr-sum').textContent = ''; $('#jr-who').hidden = true;
@@ -2108,6 +2110,7 @@
       return;
     }
     var m = matrixFor(g, $('#jr-fsubj').value, $('#jr-fkind').value);
+    if (mode === 'stud') { $('#jr-who').hidden = true; renderStud(m); return; }
     var debtors = m.studs.filter(function (s) { return s.debt.length; }).length;
     var waitN = m.studs.reduce(function (a, s) { return a + s.wait; }, 0);
     var need = m.cols.filter(function (c) { return c.need; }).length;
@@ -2131,7 +2134,7 @@
         return '<th class="jr-col"><button type="button" class="jr-h" data-col="' + c.key + '" title="Хто не здав: ' + esc(colName(c, m)) + '">' + esc(colName(c, m)) + '</button></th>';
       }).join('') + '<th class="jr-sumh">Борги</th><th class="jr-sumh">На перевірці</th></tr></thead><tbody>' +
       studs.map(function (s) {
-        return '<tr' + (s.debt.length ? ' class="jr-debtor"' : '') + '><td class="jr-st">' + esc(s.name) + (s.gone ? ' <span class="muted">(не в списку)</span>' : '') + '</td>' +
+        return '<tr' + (s.debt.length ? ' class="jr-debtor"' : '') + '><td class="jr-st"><button type="button" class="jr-name" data-st="' + esc(s.email) + '" title="Усі оцінки студента">' + esc(s.name) + '</button>' + (s.gone ? ' <span class="muted">(не в списку)</span>' : '') + '</td>' +
           m.cols.map(function (c) {
             var v = cellVal(m, s, c);
             if (v.cls === 'wait') return '<td class="jr-c jr-c-wait"><button type="button" class="jr-go" title="Відкрити роботу на перевірку">здано</button></td>';
@@ -2163,6 +2166,8 @@
   $('#jr-matrix').addEventListener('click', function (e) {
     var h = e.target.closest('button[data-col]');
     if (h) { jrWho = jrWho === h.getAttribute('data-col') ? '' : h.getAttribute('data-col'); renderJournalView(); return; }
+    var st = e.target.closest('button[data-st]');
+    if (st) { jrStud = st.getAttribute('data-st'); $('#jr-mode').value = 'stud'; renderJournalView(); $('#jr-stud-view').scrollIntoView && $('#jr-stud-view').scrollIntoView({ block: 'nearest' }); return; }
     if (e.target.closest('.jr-go')) { $('#jr-wgroup').value = jrGroup(); renderWorks(); setAdmTab('check'); }
   });
   $('#jr-who').addEventListener('click', function (e) { if (e.target.closest('.jr-who-x')) { jrWho = ''; $('#jr-who').hidden = true; } });
@@ -2178,6 +2183,63 @@
   $('#jr-mode').addEventListener('change', function () {
     try { localStorage.setItem('jrMode', $('#jr-mode').value); } catch (err) {}
     renderJournalView();
+  });
+
+  /* --- усі оцінки одного студента --- */
+  var jrStud = '';
+  function studRows(m, s) {
+    var rows = [];
+    m.cols.forEach(function (c) {
+      var k = s.email + '|' + c.key, v = m.cells[k];
+      if (v) v.forEach(function (x) { rows.push({ c: c, st: 'ok', grade: x.grade, date: x.date, comment: x.comment }); });
+      else if (m.wait[k]) rows.push({ c: c, st: 'wait', grade: 'здано', date: m.wait[k].date, comment: 'чекає перевірки' });
+      else if (c.need && !s.gone) rows.push({ c: c, st: 'miss', grade: '—', date: '', comment: 'не здано' });
+    });
+    return rows;
+  }
+  function renderStud(m) {
+    var sel = $('#jr-stud');
+    setSel(sel, m.studs.map(function (s) { return '<option value="' + esc(s.email) + '">' + esc(s.name) + (s.gone ? ' (не в списку)' : '') + '</option>'; }).join(''), jrStud, '');
+    jrStud = sel.value;
+    var s = null;
+    m.studs.forEach(function (x) { if (x.email === jrStud) s = x; });
+    $('#jr-sum').innerHTML = '<b>' + esc(m.g) + '</b>' + (m.sb ? ' · ' + esc(m.sb) : '') + ': усі оцінки одного студента';
+    if (!s) {
+      $('#jr-stud-sum').innerHTML = ''; $('#jr-stud-body').innerHTML = '';
+      $('#jr-empty').textContent = 'У групі поки немає студентів.'; $('#jr-empty').hidden = false;
+      $('#jr-stud-view').hidden = true;
+      return;
+    }
+    $('#jr-empty').hidden = true;
+    var rows = studRows(m, s);
+    var nOk = rows.filter(function (r) { return r.st === 'ok'; }).length;
+    $('#jr-stud-sum').innerHTML = '<div><b>' + nOk + '</b><span>' + plural(nOk, 'оцінка', 'оцінки', 'оцінок').replace(/^\d+ /, '') + '</span></div>' +
+      '<div' + (s.debt.length ? ' class="jr-tile-miss"' : '') + '><b>' + s.debt.length + '</b><span>' + (s.debt.length ? 'не здано' : 'боргів немає') + '</span></div>' +
+      '<div><b>' + s.wait + '</b><span>на перевірці</span></div>';
+    var last = '';
+    $('#jr-stud-body').innerHTML = rows.length ? rows.map(function (r) {
+      var kn = r.c.kind !== last ? kindName(r.c.kind) : '';
+      last = r.c.kind;
+      return '<tr' + (kn ? ' class="jr-kind-start"' : '') + '><td>' + esc(kn) + '</td><td>' + esc(r.c.subj) + '</td><td>' + esc(r.c.title) + '</td>' +
+        '<td class="jr-c jr-c-' + r.st + '">' + esc(r.grade) + '</td><td>' + esc(r.date ? fmtDate(r.date) : '') + '</td><td>' + esc(r.comment || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">Оцінок і відкритих робіт поки немає.</td></tr>';
+  }
+  $('#jr-stud').addEventListener('change', function () { jrStud = $('#jr-stud').value; renderJournalView(); });
+  $('#jr-stud-csv').addEventListener('click', function () {
+    if (!jr) return;
+    var g = jrGroup(), sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value;
+    jrLoadItems(g).then(function () {
+      var m = matrixFor(g, sb, kd), s = null;
+      m.studs.forEach(function (x) { if (x.email === jrStud) s = x; });
+      if (!s) return;
+      var lines = [csvCell('Оцінки: ' + s.name + ', ' + g + (sb ? ', ' + sb : '') + ', станом на ' + today()),
+        ['Вид', 'Предмет', 'Робота', 'Оцінка', 'Дата', 'Коментар'].map(csvCell).join(';')];
+      studRows(m, s).forEach(function (r) {
+        lines.push([kindName(r.c.kind), r.c.subj, r.c.title, r.grade, r.date ? fmtDate(r.date) : '', r.comment || ''].map(csvCell).join(';'));
+      });
+      lines.push('', [csvCell('Борги'), s.debt.length, csvCell('На перевірці'), s.wait].join(';'));
+      saveCsv('Оцінки ' + s.name + ' ' + g + ' ' + today() + '.csv', lines);
+    });
   });
 
   /* --- вивантаження журналу в таблицю --- */
