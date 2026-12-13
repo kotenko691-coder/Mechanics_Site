@@ -51,7 +51,7 @@
     lecture: 'Відкриваємо лекцію…', done: 'Зберігаємо…', admin: 'Завантажуємо список студентів…',
     admin_status: 'Зберігаємо…', admin_code: 'Зберігаємо…', admin_points: 'Зберігаємо…', rating: 'Рахуємо рейтинг…',
     test_open: 'Відкриваємо тест…', test_submit: 'Перевіряємо відповіді…', my_grades: 'Збираємо ваші справи…',
-    work_submit: 'Надсилаємо роботу…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…'
+    work_submit: 'Надсилаємо роботу…', auto_open: 'Готуємо ваше завдання…', auto_step: 'Перевіряємо крок…', auto_reset: 'Готуємо нові числа…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…'
   };
   var pending = 0, loaderTimer = null;
 
@@ -533,6 +533,7 @@
     say('');
     current = it;
     renderWorkBox(it);
+    var auP = auOpen(it);
     $('#lec-title').textContent = it.title;
     var backText = '← До списку ' + ((it.section || 'lec') === 'prac' ? 'практичних робіт' : (it.section === 'zosh' ? 'зошитів' : it.section === 'test' ? 'тестів' : (it.section === 'extra' ? 'додаткових матеріалів' : 'лекцій')));
     $('#lec-back-top').textContent = backText;
@@ -547,6 +548,10 @@
     show('v-lecture');
     autoFrames = [];
     getLecture(it).then(function (r) {
+      return auP.then(function (v) { return [r, v]; });
+    }).then(function (rv) {
+      var r = rv[0], av = rv[1];
+      if (current !== it) return;
       var box = $('#lec-body');
       box.innerHTML = '';
       if (r.kind === 'html') {
@@ -554,7 +559,8 @@
         if (parts) { buildCombo(box, r.title, parts); }
         else {
           var auto = /name=["']portal-height["']/.test(r.html);
-          var f = makeFrame(r.title, auto ? withReporter(r.html) : r.html, auto);
+          var hh = (av && !av.done) ? auHide(r.html) : r.html;
+          var f = makeFrame(r.title, auto ? withReporter(hh) : hh, auto);
           box.appendChild(f);
           lecFrame = f;
         }
@@ -1401,7 +1407,7 @@
     var w = String(x.work || '');
     if (String(x.id || '').indexOf('test|') === 0 || x.source === 'тест' || /^тест/i.test(w)) return 'test';
     if (/зошит/i.test(w)) return 'zosh';
-    if (/практ/i.test(w) || x.source === 'здача') return 'prac';
+    if (/практ/i.test(w) || x.source === 'здача' || x.source === 'авто') return 'prac';
     return 'other';
   }
   function kindName(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return ''; }
@@ -1536,6 +1542,357 @@
     var ext = (/\.([a-z0-9]+)$/i.exec(f.name || '') || [, ''])[1].toLowerCase();
     return EXT_MIME[ext] || f.type || '';
   }
+
+  /* ---------- автоперевірка практичних: своє завдання з власними числами ----------
+     Числа, правильні відповіді, час і оцінку тримає сервер. Тут лише малюємо умову й надсилаємо відповіді. */
+  var AU_UNITS = ['кН', 'кН·м', 'кН/м', 'м'];
+  var AU_FIELDS = {
+    scheme: [],
+    Q: [['Q', 'Q', ''], ['xQ', 'x', 'Q']],
+    F: [['Fx', 'F', 'x'], ['Fy', 'F', 'y']],
+    RAx: [['RAx', 'R', 'Ax']],
+    RBy: [['RBy', 'R', 'By']],
+    RAy: [['RAy', 'R', 'Ay']]
+  };
+  var AU_ASK = {
+    scheme: 'Позначте, які реакції дає кожна опора. Вибрані реакції одразу з’являться на схемі.',
+    Q: 'Замініть розподілене навантаження q однією силою Q. Яка вона і на якій відстані від лівого краю балки прикладена?',
+    F: 'Розкладіть силу F на дві складові: уздовж балки (F<sub>x</sub>) і поперек балки (F<sub>y</sub>).',
+    RAx: 'Знайдіть R<sub>Ax</sub> із рівняння ΣF<sub>x</sub> = 0. Мінус означає, що реакція діє вліво.',
+    RBy: 'Знайдіть R<sub>By</sub> із рівняння моментів відносно опори A: ΣM<sub>A</sub> = 0.',
+    RAy: 'Знайдіть R<sub>Ay</sub> із рівняння моментів відносно опори B: ΣM<sub>B</sub> = 0. Потім перевірте себе в зошиті рівнянням ΣF<sub>y</sub> = 0.'
+  };
+  var AU_SUPS = { A: [['RAx', 'R', 'Ax'], ['RAy', 'R', 'Ay'], ['MA', 'M', 'A']], B: [['RBx', 'R', 'Bx'], ['RBy', 'R', 'By'], ['MB', 'M', 'B']] };
+  var au = null;   // { it, v, sel: {A:[],B:[]}, vals: {}, msg: {cls,text} }
+
+  function auOn(it) { return !!(it && jOn() && me.auto && it.auto && it.section === 'prac'); }
+  function auName(n, s) { return esc(n) + (s ? '<sub>' + esc(s) + '</sub>' : ''); }
+  // «R_Ax», «ΣF_x» із сервера показуємо з нижнім індексом
+  function auSub(t) { return esc(t).replace(/([A-Za-zΣ])_([A-Za-z]+)/g, '$1<sub>$2</sub>'); }
+
+  // Калькулятор самоперевірки на сторінці практичної ховаємо, поки своє завдання не розв'язано
+  function auHideScript() {
+    var h = [].slice.call(document.querySelectorAll('h2')).filter(function (x) { return /Калькулятор/i.test(x.textContent); })[0];
+    var st = document.getElementById('au-hide-css');
+    var hid = [], note = null;
+    if (h) {
+      var n = h;
+      while (n && !(n !== h && n.tagName === 'H2')) { hid.push(n); n = n.nextElementSibling; }
+      hid.forEach(function (x) { x.setAttribute('data-auhide', x.style.display || ''); x.style.display = 'none'; });
+      note = document.createElement('p');
+      note.style.cssText = 'padding:12px 16px;border-left:2px solid #000;background:#f6f6f6';
+      note.textContent = 'Калькулятор для самоперевірки відкриється, коли ви розв’яжете своє завдання внизу сторінки.';
+      h.parentNode.insertBefore(note, h);
+    }
+    addEventListener('message', function (e) {
+      if (e.source !== parent || !e.data || e.data.portalCalc !== 'show') return;
+      hid.forEach(function (x) { x.style.display = x.getAttribute('data-auhide') || ''; });
+      if (note) note.remove();
+      if (st) st.remove();
+    });
+  }
+  function auHide(html) {
+    var add = '<style id="au-hide-css">.calc,.presets{display:none!important}</style><script>(' + auHideScript.toString() + ')();<\/script>';
+    var i = html.lastIndexOf('</body>');
+    return i < 0 ? html + add : html.slice(0, i) + add + html.slice(i);
+  }
+  function auShowCalc() {
+    var frs = document.querySelectorAll('#lec-body iframe');
+    for (var i = 0; i < frs.length; i++) { try { frs[i].contentWindow.postMessage({ portalCalc: 'show' }, '*'); } catch (e) {} }
+  }
+
+  function auOpen(it) {
+    var box = $('#au-box');
+    au = null;
+    $('#au-jump').hidden = true;
+    if (!auOn(it)) { box.hidden = true; box.innerHTML = ''; return Promise.resolve(null); }
+    box.hidden = false;
+    box.innerHTML = '<h3>Ваше завдання</h3><p class="muted">Готуємо ваше завдання…</p>';
+    return api('auto_open', { id: it.id, group: viewGroup }, true).then(function (v) {
+      if (current !== it) return v;
+      au = { it: it, v: v, sel: { A: [], B: [] }, vals: {}, msg: null };
+      renderAuto();
+      return v;
+    }, function (e) {
+      if (current === it) {
+        box.innerHTML = '<h3>Ваше завдання</h3><p class="msg error">' + esc(e && e.message === 'NETWORK' ? 'Немає зв’язку з сервером.' : 'Не вдалося відкрити завдання.') + '</p>' +
+          '<button type="button" class="btn btn-ghost" id="au-retry">Спробувати ще раз</button>';
+      }
+      return null;
+    });
+  }
+
+  function auField(f) {
+    var k = f[0], val = (au.vals[k] || {});
+    return '<label class="au-f"><span class="au-n">' + auName(f[1], f[2]) + ' =</span>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" data-k="' + k + '" value="' + esc(val.v || '') + '">' +
+      '<select data-u="' + k + '" aria-label="Одиниці"><option value="">одиниці</option>' +
+      AU_UNITS.map(function (u) { return '<option' + (val.u === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>';
+  }
+
+  function renderAuto() {
+    var box = $('#au-box');
+    if (!au) return;
+    var v = au.v, steps = v.steps || [], html = '';
+    html += '<h3>Ваше завдання: свої числа</h3>';
+    if (v.preview) {
+      html += '<p class="au-prev">Так завдання бачать студенти. У кожного студента свої числа, у вас пробні. ' +
+        '<button type="button" class="btn btn-ghost" id="au-reset">Почати заново з новими числами</button></p>';
+    }
+    html += '<p class="muted">Розв’язуйте в зошиті й вписуйте відповіді крок за кроком: сайт перевіряє кожен крок одразу. ' +
+      'На крок ' + v.tries + ' спроби: з першої 2 бали, з другої 1. Дробові числа пишіть до сотих, через кому.</p>';
+    html += '<div class="au-cv"><canvas id="au-cv" role="img" aria-label="Схема балки з навантаженнями"></canvas></div>';
+    if (v.list && v.list.length) {
+      html += '<ol class="au-done">' + v.list.map(function (x) {
+        return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><b>' + (x.ok ? '✓' : '✗') + ' ' + auSub(x.name) + '</b>' +
+          (x.ok ? ' <span class="muted">' + x.pts + ' ' + (x.pts === 1 ? 'бал' : 'бали') + (x.tries > 1 ? ', з ' + x.tries + '-ї спроби' : '') + '</span>'
+            : ' <span class="muted">0 балів. Правильно: ' + auSub(x.shown) + '</span>') + '</li>';
+      }).join('') + '</ol>';
+    }
+    if (au.msg) html += '<p class="au-msg ' + au.msg.cls + '">' + au.msg.text + '</p>';
+    if (v.done) {
+      html += '<div class="au-final"><p><b>Готово: ' + v.points + ' з ' + v.max + ' балів, оцінка ' + esc(v.grade) + '.</b></p>' +
+        (v.preview ? (v.flag ? '<p>Студент із таким часом отримав би позначку «дуже швидко».</p>' : '') +
+          '<p class="muted">Студентам оцінка сама потрапляє в журнал, у колонку цієї практичної.</p>'
+          : '<p>Оцінка вже в журналі. Викладач може її змінити, якщо побачить помилки в зошиті.</p>' +
+          '<p>Сфотографуйте розв’язок у зошиті й здайте його нижче.</p>') + '</div>';
+    } else {
+      var key = steps[v.cur] ? steps[v.cur].key : '';
+      var left = v.tries - (v.curTries || 0);
+      html += '<form class="au-step" id="au-form" data-step="' + key + '" novalidate>' +
+        '<p class="au-k">Крок ' + (v.cur + 1) + ' з ' + steps.length + ': ' + auSub(steps[v.cur] ? steps[v.cur].name : '') + '</p>' +
+        '<p>' + (AU_ASK[key] || '') + '</p>';
+      if (key === 'scheme') {
+        html += ['A', 'B'].map(function (s) {
+          return '<fieldset class="au-sup"><legend>Опора ' + s + (s === 'A' ? ', нерухома' : ', рухома') + '</legend>' +
+            AU_SUPS[s].map(function (r) {
+              return '<label><input type="checkbox" data-s="' + s + '" value="' + r[0] + '"' + (au.sel[s].indexOf(r[0]) >= 0 ? ' checked' : '') + '> ' + auName(r[1], r[2]) + '</label>';
+            }).join('') + '</fieldset>';
+        }).join('');
+      } else {
+        html += '<div class="au-fields">' + (AU_FIELDS[key] || []).map(auField).join('') + '</div>';
+      }
+      html += '<p class="au-left muted">' + (left < v.tries ? 'Залишилось спроб: ' + left + '.' : '') + '</p>' +
+        '<button type="submit" class="btn">Перевірити</button></form>';
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+    $('#au-jump').hidden = !!v.done;
+    auDraw();
+  }
+
+  // ---- схема балки на полотні: умова тільки малюнком ----
+  function auArrow(c, x1, y1, x2, y2, col, w) {
+    var a = Math.atan2(y2 - y1, x2 - x1), hl = 10;
+    c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w || 2;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - Math.cos(a) * hl * 0.8, y2 - Math.sin(a) * hl * 0.8); c.stroke();
+    c.beginPath(); c.moveTo(x2, y2);
+    c.lineTo(x2 - hl * Math.cos(a - 0.4), y2 - hl * Math.sin(a - 0.4));
+    c.lineTo(x2 - hl * Math.cos(a + 0.4), y2 - hl * Math.sin(a + 0.4));
+    c.closePath(); c.fill();
+  }
+  function auText(c, main, sub, x, y, col, align) {
+    var F1 = '600 14px Roboto, Arial, sans-serif', F2 = '600 10px Roboto, Arial, sans-serif';
+    c.font = F1; var w1 = c.measureText(main).width;
+    c.font = F2; var w2 = sub ? c.measureText(sub).width : 0;
+    var x0 = align === 'left' ? x : align === 'right' ? x - w1 - w2 : x - (w1 + w2) / 2;
+    c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(x0 - 3, y - 10, w1 + w2 + 6, 21);
+    c.fillStyle = col || '#000'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = F1; c.fillText(main, x0, y);
+    if (sub) { c.font = F2; c.fillText(sub, x0 + w1, y + 5); }
+  }
+  function auMoment(c, x, y, r, cw, col) {
+    c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2;
+    var a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;   // дуга зверху, ~270°
+    c.beginPath(); c.arc(x, y, r, a0, a1, false); c.stroke();
+    var end = cw ? a1 : a0, dir = cw ? 1 : -1;
+    var ex = x + r * Math.cos(end), ey = y + r * Math.sin(end);
+    var tx = -Math.sin(end) * dir, ty = Math.cos(end) * dir;   // дотична в напрямку обертання
+    c.beginPath(); c.moveTo(ex + tx * 8, ey + ty * 8);
+    c.lineTo(ex - ty * 5, ey + tx * 5); c.lineTo(ex + ty * 5, ey - tx * 5); c.closePath(); c.fill();
+  }
+
+  function auDraw() {
+    var cv = $('#au-cv');
+    if (!cv || !au) return;
+    var c = null;
+    try { c = cv.getContext && cv.getContext('2d'); } catch (e) { c = null; }
+    if (!c) return;
+    var p = au.v.params, list = au.v.list || [];
+    var W = Math.max(300, Math.min(760, (cv.parentNode.clientWidth || 700))), H = 330;
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    var ml = 84, mr = 40, s = (W - ml - mr) / p.L, y = 150;
+    var X = function (m) { return ml + m * s; };
+    var RED = '#c62828', BLUE = '#1565c0', PURP = '#6a1b9a', GREEN = '#2e7d32', YEL = '#b8860b', INK = '#000';
+    var doneOf = function (k) { for (var i = 0; i < list.length; i++) if (list[i].key === k) return list[i]; return null; };
+
+    // розподілене q
+    if (p.q && p.xq2 > p.xq1) {
+      var qx1 = X(p.xq1), qx2 = X(p.xq2), qt = y - 44;
+      c.strokeStyle = BLUE; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(qx1, qt); c.lineTo(qx2, qt); c.stroke();
+      var nq = Math.max(2, Math.round((qx2 - qx1) / 22));
+      for (var i = 0; i <= nq; i++) { var xx = qx1 + (qx2 - qx1) * i / nq; auArrow(c, xx, qt, xx, y - 6, BLUE, 1.5); }
+      // підпис q ставимо там, де він не налазить на силу F і момент M
+      var avoid = [X(p.xF), X(p.xF) - Math.cos(p.alpha * Math.PI / 180) * 92, X(p.xM)];
+      var cand = [(qx1 + qx2) / 2, Math.min(qx1 + 48, (qx1 + qx2) / 2), Math.max(qx2 - 48, (qx1 + qx2) / 2)];
+      var qlx = cand[0], best = -1;
+      cand.forEach(function (cx) { var d = Math.min.apply(null, avoid.map(function (ax2) { return Math.abs(ax2 - cx); })); if (d > best + 20) { best = d; qlx = cx; } });
+      auText(c, 'q = ' + String(p.q).replace('.', ',') + ' кН/м', '', qlx, qt - 12, BLUE);
+    }
+    // балка
+    c.fillStyle = '#9aa3ad'; c.strokeStyle = INK; c.lineWidth = 1.5;
+    c.fillRect(X(0), y - 5, p.L * s, 10); c.strokeRect(X(0), y - 5, p.L * s, 10);
+
+    // опора A: шарнірно-нерухома
+    var ax = X(p.xA), bx = X(p.xB);
+    c.strokeStyle = INK; c.fillStyle = '#fff'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(ax, y + 5); c.lineTo(ax - 15, y + 32); c.lineTo(ax + 15, y + 32); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.arc(ax, y + 5, 3.5, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(ax - 22, y + 32); c.lineTo(ax + 22, y + 32); c.stroke();
+    c.lineWidth = 1;
+    for (var h = -20; h < 22; h += 7) { c.beginPath(); c.moveTo(ax + h, y + 32); c.lineTo(ax + h - 6, y + 39); c.stroke(); }
+    // опора B: шарнірно-рухома
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(bx, y + 5); c.lineTo(bx - 13, y + 26); c.lineTo(bx + 13, y + 26); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.arc(bx, y + 5, 3.5, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.arc(bx - 7, y + 30, 4, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.arc(bx + 7, y + 30, 4, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(bx - 22, y + 35); c.lineTo(bx + 22, y + 35); c.stroke();
+    c.lineWidth = 1;
+    for (var h2 = -20; h2 < 22; h2 += 7) { c.beginPath(); c.moveTo(bx + h2, y + 35); c.lineTo(bx + h2 - 6, y + 42); c.stroke(); }
+    auText(c, 'A', '', ax - 26, y + 22, INK);
+    auText(c, 'B', '', bx + 27, y + 22, INK);
+
+    // сила F під кутом α до балки, вниз праворуч
+    var al = p.alpha * Math.PI / 180, fx = X(p.xF), fl = 92;
+    var fsx = fx - Math.cos(al) * fl, fsy = (y - 6) - Math.sin(al) * fl;
+    auArrow(c, fsx, fsy, fx, y - 6, RED, 2.5);
+    auText(c, 'F = ' + p.F + ' кН', '', fsx + (p.alpha === 90 ? 0 : -6), fsy - 12, RED, p.alpha === 90 ? '' : 'right');
+    c.strokeStyle = RED; c.lineWidth = 1;
+    c.beginPath(); c.arc(fx, y - 6, 26, Math.PI, Math.PI + al, false); c.stroke();
+    auText(c, 'α = ' + p.alpha + '°', '', fx - 32, y - 18, RED, 'right');
+
+    // момент M
+    auMoment(c, X(p.xM), y, 20, p.dirM === 'cw', PURP);
+    auText(c, 'M = ' + p.M + ' кН·м', '', X(p.xM), y - 34, PURP);
+
+    // що вже зроблено: Q і складові сили
+    var dQ = doneOf('Q');
+    if (dQ && p.q && p.xq2 > p.xq1) {
+      var xq = X((p.xq1 + p.xq2) / 2);
+      c.setLineDash([5, 4]); auArrow(c, xq, y - 100, xq, y - 6, BLUE, 2); c.setLineDash([]);
+      auText(c, 'Q', '', xq + 8, y - 96, BLUE, 'left');
+    }
+    var dF = doneOf('F');
+    if (dF) {
+      c.setLineDash([5, 4]);
+      if (p.alpha !== 90) { auArrow(c, fx - Math.max(30, Math.cos(al) * 60), y + 20, fx, y + 20, RED, 1.8); auText(c, 'F', 'x', fx - Math.max(30, Math.cos(al) * 60) - 4, y + 20, RED, 'right'); }
+      auArrow(c, fx + 14, y - 6 - Math.sin(al) * 62, fx + 14, y - 6, RED, 1.8);
+      c.setLineDash([]);
+      auText(c, 'F', 'y', fx + 20, y - 6 - Math.sin(al) * 62 + 8, RED, 'left');
+    }
+
+    // реакції: поки крок «схема» триває, малюємо вибрані; потім правильні
+    var dS = doneOf('scheme');
+    var sel = dS ? { A: ['RAx', 'RAy'], B: ['RBy'] } : au.sel;
+    var drawR = function (sx, key, sub) {
+      if (key.charAt(0) === 'M') { auMoment(c, sx, y, 30, false, GREEN); auText(c, 'M', sub, sx - 34, y - 26, GREEN, 'right'); return; }
+      if (/x$/.test(key)) { auArrow(c, sx - 56, y + 14, sx - 6, y + 14, YEL, 2.5); auText(c, 'R', sub, sx - 58, y + 14, YEL, 'right'); return; }
+      auArrow(c, sx - 2, y + 92, sx - 2, y + 9, GREEN, 2.5); auText(c, 'R', sub, sx + 6, y + 82, GREEN, 'left');
+    };
+    (sel.A || []).forEach(function (k) { drawR(ax, k, k === 'MA' ? 'A' : k.slice(1)); });
+    (sel.B || []).forEach(function (k) { drawR(bx, k, k === 'MB' ? 'B' : k.slice(1)); });
+
+    // розміри в метрах
+    var pts = [0, p.L, p.xA, p.xB, p.xF, p.xM];
+    if (p.q && p.xq2 > p.xq1) pts.push(p.xq1, p.xq2);
+    pts = pts.filter(function (v2, i2, a2) { return a2.indexOf(v2) === i2; }).sort(function (a2, b2) { return a2 - b2; });
+    var dy = y + 122;
+    c.strokeStyle = INK; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(X(0), dy); c.lineTo(X(p.L), dy); c.stroke();
+    pts.forEach(function (m) {
+      c.beginPath(); c.moveTo(X(m), dy - 7); c.lineTo(X(m), dy + 7); c.stroke();
+      c.setLineDash([2, 3]); c.beginPath(); c.moveTo(X(m), y + 8); c.lineTo(X(m), dy - 7); c.strokeStyle = '#b0b0b0'; c.stroke(); c.setLineDash([]); c.strokeStyle = INK;
+    });
+    c.fillStyle = INK; c.font = '500 13px Roboto, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    for (var k = 1; k < pts.length; k++) c.fillText(String(pts[k] - pts[k - 1]).replace('.', ','), (X(pts[k]) + X(pts[k - 1])) / 2, dy - 3);
+    c.textBaseline = 'top'; c.fillText('Розміри в метрах', W / 2, dy + 14);
+  }
+
+  if ($('#au-box')) $('#au-box').addEventListener('change', function (e) {
+    var t = e.target;
+    if (!au) return;
+    if (t.matches('input[type=checkbox][data-s]')) {
+      var s = t.getAttribute('data-s'), arr = au.sel[s], i = arr.indexOf(t.value);
+      if (t.checked && i < 0) arr.push(t.value);
+      if (!t.checked && i >= 0) arr.splice(i, 1);
+      auDraw();
+    }
+  });
+
+  if ($('#au-box')) $('#au-box').addEventListener('click', function (e) {
+    if (e.target.id === 'au-retry' && current) { auOpen(current); return; }
+    if (e.target.id === 'au-reset' && au) {
+      var it = au.it;
+      api('auto_reset', { id: it.id, group: viewGroup }).then(function (v) {
+        if (current !== it) return;
+        au = { it: it, v: v, sel: { A: [], B: [] }, vals: {}, msg: null };
+        renderAuto();
+      }).catch(fail);
+    }
+  });
+
+  if ($('#au-box')) $('#au-box').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!au || au.busy) return;
+    var f = e.target, key = f.getAttribute('data-step'), ans = {}, miss = false;
+    if (key === 'scheme') {
+      ans.A = au.sel.A.slice(); ans.B = au.sel.B.slice();
+      if (!ans.A.length && !ans.B.length) miss = true;
+    } else {
+      (AU_FIELDS[key] || []).forEach(function (fl) {
+        var k = fl[0], inp = f.querySelector('[data-k="' + k + '"]'), un = f.querySelector('[data-u="' + k + '"]');
+        var val = String(inp.value || '').trim();
+        au.vals[k] = { v: val, u: un.value };
+        if (!val || !un.value) miss = true;
+        ans[k] = val; ans[k + 'u'] = un.value;
+      });
+    }
+    if (miss) {
+      au.msg = { cls: 'bad', text: key === 'scheme' ? 'Позначте реакції хоча б однієї опори.' : 'Впишіть усі числа й виберіть одиниці. Порожня відповідь не рахується як спроба.' };
+      renderAuto();
+      return;
+    }
+    var it = au.it;
+    au.busy = true;
+    api('auto_step', { id: it.id, group: viewGroup, step: key, ans: ans }).then(function (v) {
+      au.busy = false;
+      if (current !== it || !au) return;
+      var wasDone = au.v.done;
+      if (au.v.preview) v.preview = true;
+      au.v = v;
+      if (v.again) au.msg = { cls: 'bad', text: 'Цей крок уже зараховано, тому показую, де ви зараз.' };
+      else if (v.right) { au.msg = { cls: 'ok', text: '✓ Правильно.' }; au.vals = {}; }
+      else if (v.reveal) { au.msg = { cls: 'bad', text: auSub(v.hint) + ' Спроби на цей крок закінчились. Правильно: <b>' + auSub(v.reveal) + '</b>. Запишіть це в зошит і переходьте далі.' }; au.vals = {}; }
+      else au.msg = { cls: 'bad', text: auSub(v.hint || 'Неправильно.') };
+      renderAuto();
+      if (v.done && !wasDone) {
+        auShowCalc();
+        if (!me.isOwner) loadMy(true).then(function () { if (current === it) renderWorkBox(it); }, function () {});
+      }
+    }, function (er) { au.busy = false; fail(er); });
+  });
+
+  if ($('#au-jump')) $('#au-jump').addEventListener('click', function () {
+    var b = $('#au-box');
+    if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  window.addEventListener('resize', function () { if (au && curView === 'v-lecture') auDraw(); });
 
   function renderWorkBox(it) {
     var box = $('#wk-box');
