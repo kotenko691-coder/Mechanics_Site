@@ -730,3 +730,7 @@ html.themed .my-sum > button { background: var(--t-bg); color: var(--t-fg); bord
 .au-final p { margin: 4px 0; }
 html.themed .au-box { border-color: var(--t-fg); }
 html.themed .au-prev { background: var(--t-soft); color: var(--t-fg); border-color: var(--t-fg); }
+
+.au-u { font-weight: 600; color: #444; }
+.au-svg svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.au-f select[data-k] { min-width: 160px; }

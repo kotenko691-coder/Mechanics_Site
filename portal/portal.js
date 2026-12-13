@@ -421,7 +421,7 @@
      Предмет файлу задається на початку назви: «[Опір матеріалів] Лекція 01. …».
      Без такої мітки файл належить основному предмету групи.
      «Додатково. …» на початку назви (після мітки) переносить файл у вкладку «Додатково». */
-  var SUBJ_DEFAULT = { 'Б-31': 'Будівельна механіка', 'Б-21': 'Теоретична механіка' };
+  var SUBJ_DEFAULT = { 'Б-31': 'Будівельна механіка', 'Б-21': 'Теоретична механіка', 'АП-28': 'Технічна механіка', 'АП-29': 'Технічна механіка' };
   var subject = '';
   function curGroup() { return viewGroup || (me && me.student && me.student.group) || ''; }
   function prepItems(list) {
@@ -1568,7 +1568,7 @@
   function auOn(it) { return !!(it && jOn() && me.auto && it.auto && it.section === 'prac'); }
   function auName(n, s) { return esc(n) + (s ? '<sub>' + esc(s) + '</sub>' : ''); }
   // «R_Ax», «ΣF_x» із сервера показуємо з нижнім індексом
-  function auSub(t) { return esc(t).replace(/([A-Za-zΣ])_([A-Za-z]+)/g, '$1<sub>$2</sub>'); }
+  function auSub(t) { return esc(t).replace(/([A-Za-zΣσφλτμ])_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>'); }
 
   // Калькулятор самоперевірки на сторінці практичної ховаємо, поки своє завдання не розв'язано
   function auHideScript() {
@@ -1592,7 +1592,7 @@
     });
   }
   function auHide(html) {
-    var add = '<style id="au-hide-css">.calc,.presets{display:none!important}</style><script>(' + auHideScript.toString() + ')();<\/script>';
+    var add = '<style id="au-hide-css">.calc,.calc1,.presets{display:none!important}</style><script>(' + auHideScript.toString() + ')();<\/script>';
     var i = html.lastIndexOf('</body>');
     return i < 0 ? html + add : html.slice(0, i) + add + html.slice(i);
   }
@@ -1630,6 +1630,22 @@
       AU_UNITS.map(function (u) { return '<option' + (val.u === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>';
   }
 
+  function auGenField(f) {
+    var val = au.vals[f.k] || {};
+    var lab = '<span class="au-n">' + auName(f.n, f.s) + (f.o ? '' : ' =') + '</span>';
+    if (f.o) {
+      return '<label class="au-f">' + lab + '<select data-k="' + f.k + '"><option value="">виберіть</option>' +
+        f.o.map(function (o) { return '<option' + (val.v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+    }
+    return '<label class="au-f">' + lab + '<input type="text" inputmode="decimal" autocomplete="off" data-k="' + f.k + '" value="' + esc(val.v || '') + '">' +
+      (f.u ? '<span class="au-u">' + esc(f.u) + '</span>' : '') + '</label>';
+  }
+  function auGenStep() {
+    var v = au.v, sf = v.stepsFull || [], k = v.steps[v.cur] ? v.steps[v.cur].key : '';
+    for (var i = 0; i < sf.length; i++) if (sf[i].key === k) return sf[i];
+    return null;
+  }
+
   function renderAuto() {
     var box = $('#au-box');
     if (!au) return;
@@ -1640,8 +1656,13 @@
         '<button type="button" class="btn btn-ghost" id="au-reset">Почати заново з новими числами</button></p>';
     }
     html += '<p class="muted">Розв’язуйте в зошиті й вписуйте відповіді крок за кроком: сайт перевіряє кожен крок одразу. ' +
-      'На крок ' + v.tries + ' спроби: з першої 2 бали, з другої 1. Дробові числа пишіть до сотих, через кому.</p>';
-    html += '<div class="au-cv"><canvas id="au-cv" role="img" aria-label="Схема балки з навантаженнями"></canvas></div>';
+      'На крок ' + v.tries + ' спроби: з першої 2 бали, з другої 1. ' + (v.gen ? 'Дробові числа пишіть через кому, одиниці вказані біля поля.' : 'Дробові числа пишіть до сотих, через кому.') + '</p>';
+    if (v.gen) {
+      var svg = '';
+      try { svg = window.AUD && window.AUD[v.type] ? window.AUD[v.type](v.params) : ''; } catch (er) { svg = ''; }
+      html += '<div class="au-cv au-svg" role="img" aria-label="Схема до завдання">' + svg + '</div>';
+      if (v.type === 'nsig' || v.type === 'disp') html += '<p class="muted">A у мм², l у ' + (v.type === 'disp' ? 'мм' : 'м') + ', F у кН. Сила зі стрілкою вліво від бруса розтягує його.</p>';
+    } else html += '<div class="au-cv"><canvas id="au-cv" role="img" aria-label="Схема балки з навантаженнями"></canvas></div>';
     if (v.list && v.list.length) {
       html += '<ol class="au-done">' + v.list.map(function (x) {
         return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><b>' + (x.ok ? '✓' : '✗') + ' ' + auSub(x.name) + '</b>' +
@@ -1661,8 +1682,10 @@
       var left = v.tries - (v.curTries || 0);
       html += '<form class="au-step" id="au-form" data-step="' + key + '" novalidate>' +
         '<p class="au-k">Крок ' + (v.cur + 1) + ' з ' + steps.length + ': ' + auSub(steps[v.cur] ? steps[v.cur].name : '') + '</p>' +
-        '<p>' + (AU_ASK[key] || '') + '</p>';
-      if (key === 'scheme') {
+        '<p>' + (v.gen ? ((auGenStep() || {}).ask || '') : (AU_ASK[key] || '')) + '</p>';
+      if (v.gen) {
+        html += '<div class="au-fields">' + (((auGenStep() || {}).fields) || []).map(auGenField).join('') + '</div>';
+      } else if (key === 'scheme') {
         html += ['A', 'B'].map(function (s) {
           return '<fieldset class="au-sup"><legend>Опора ' + s + (s === 'A' ? ', нерухома' : ', рухома') + '</legend>' +
             AU_SUPS[s].map(function (r) {
@@ -1678,7 +1701,7 @@
     box.innerHTML = html;
     box.hidden = false;
     $('#au-jump').hidden = !!v.done;
-    auDraw();
+    if (!v.gen) auDraw();
   }
 
   // ---- схема балки на полотні: умова тільки малюнком ----
@@ -1850,7 +1873,14 @@
     e.preventDefault();
     if (!au || au.busy) return;
     var f = e.target, key = f.getAttribute('data-step'), ans = {}, miss = false;
-    if (key === 'scheme') {
+    if (au.v.gen) {
+      [].forEach.call(f.querySelectorAll('[data-k]'), function (el) {
+        var val = String(el.value || '').trim();
+        au.vals[el.getAttribute('data-k')] = { v: val };
+        if (!val) miss = true;
+        ans[el.getAttribute('data-k')] = val;
+      });
+    } else if (key === 'scheme') {
       ans.A = au.sel.A.slice(); ans.B = au.sel.B.slice();
       if (!ans.A.length && !ans.B.length) miss = true;
     } else {
@@ -1863,7 +1893,7 @@
       });
     }
     if (miss) {
-      au.msg = { cls: 'bad', text: key === 'scheme' ? 'Позначте реакції хоча б однієї опори.' : 'Впишіть усі числа й виберіть одиниці. Порожня відповідь не рахується як спроба.' };
+      au.msg = { cls: 'bad', text: key === 'scheme' ? 'Позначте реакції хоча б однієї опори.' : au.v.gen ? 'Заповніть усі поля. Порожня відповідь не рахується як спроба.' : 'Впишіть усі числа й виберіть одиниці. Порожня відповідь не рахується як спроба.' };
       renderAuto();
       return;
     }
@@ -1892,7 +1922,7 @@
     if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  window.addEventListener('resize', function () { if (au && curView === 'v-lecture') auDraw(); });
+  window.addEventListener('resize', function () { if (au && !au.v.gen && curView === 'v-lecture') auDraw(); });
 
   function renderWorkBox(it) {
     var box = $('#wk-box');
@@ -2814,4 +2844,14 @@
     show('v-login');
     initGoogle();
   }
+
+  // поля зі списком підказок: при вході показуємо весь список, а не лише збіги з уже вписаним
+  (function () {
+    [].forEach.call(document.querySelectorAll('input[list]'), function (inp) {
+      var keep = '';
+      inp.addEventListener('focus', function () { keep = inp.value; if (keep) { inp.value = ''; } });
+      inp.addEventListener('blur', function () { if (!inp.value && keep) { inp.value = keep; } keep = ''; });
+      inp.addEventListener('input', function () { keep = ''; });
+    });
+  })();
 })();
