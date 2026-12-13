@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=57">
+    <link rel="stylesheet" href="portal.css?v=58">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -243,22 +243,29 @@
 
                 <!-- Журнал: таблиця студент × робота або список -->
                 <div class="adm-pane" data-pane="journal" hidden>
+                    <div id="jr-groups" class="subj jr-groups" role="group" aria-label="Група"></div>
                     <div class="adm-bar">
-                        <div class="fld fld-s"><label for="jr-filter">Група</label><select id="jr-filter"></select></div>
                         <div class="fld"><label for="jr-fsubj">Предмет</label><select id="jr-fsubj"></select></div>
-                        <div class="fld fld-s"><label for="jr-fkind">Вид</label><select id="jr-fkind"><option value="">Усе</option><option value="prac">Практичні</option><option value="test">Тести</option><option value="zosh">Зошит</option><option value="other">Контрольні та інше</option></select></div>
-                        <div class="fld fld-s"><label for="jr-mode">Вигляд</label><select id="jr-mode"><option value="grid">Таблиця</option><option value="list">Список</option></select></div>
-                        <div class="fld" id="jr-search-box" hidden><label for="jr-search">Пошук</label><input id="jr-search" type="text" maxlength="60" placeholder="Прізвище або робота" autocomplete="off"></div>
+                        <div class="fld fld-s"><label for="jr-fkind">Що показати</label><select id="jr-fkind"><option value="">Усе</option><option value="prac">Практичні</option><option value="test">Тести</option><option value="zosh">Зошит</option><option value="other">Контрольні та інше</option></select></div>
+                        <div class="fld"><label for="jr-search">Знайти студента</label><input id="jr-search" type="search" maxlength="60" placeholder="Прізвище" autocomplete="off"></div>
+                        <div class="fld fld-s"><label for="jr-mode">Вигляд</label><select id="jr-mode"><option value="grid">Таблиця</option><option value="list">Список оцінок</option></select></div>
                     </div>
+                    <label class="jr-check"><input id="jr-debt" type="checkbox"> Показати лише тих, у кого є борги</label>
+                    <div id="jr-sum" class="jr-sum"></div>
+                    <div id="jr-who" class="jr-who" hidden></div>
                     <div id="jr-grid-view">
-                        <div class="table-wrap"><table class="adm-table jr-matrix" id="jr-matrix"></table></div>
-                        <p class="muted">Наведіть на оцінку, щоб побачити коментар і дату. Видалити оцінку можна у вигляді «Список».</p>
-                        <button id="jr-csv" class="btn btn-ghost" type="button">Скачати таблицю (Excel)</button>
+                        <p class="jr-legend"><span class="jr-c-ok">5</span> оцінка <span class="jr-c-wait">здано</span> чекає перевірки <span class="jr-c-miss">—</span> немає роботи. Натисніть на назву роботи, щоб побачити, хто її не здав.</p>
+                        <div class="table-wrap jr-scroll"><table class="adm-table jr-matrix" id="jr-matrix"></table></div>
+                        <div class="adm-save">
+                            <button id="jr-csv" class="btn" type="button">Скачати журнал групи</button>
+                            <button id="jr-csv-all" class="btn btn-ghost" type="button">Скачати всі групи</button>
+                            <span class="muted">Файл відкривається в Excel або Google Таблицях.</span>
+                        </div>
                     </div>
                     <div id="jr-list-view" hidden>
                         <div class="table-wrap">
                             <table class="adm-table">
-                                <thead><tr><th>Студент</th><th>Група</th><th>Предмет</th><th>Робота</th><th>Оцінка</th><th>Коментар</th><th>Дата</th><th></th></tr></thead>
+                                <thead><tr><th>Студент</th><th>Предмет</th><th>Робота</th><th>Оцінка</th><th>Коментар</th><th>Дата</th><th></th></tr></thead>
                                 <tbody id="jr-body"></tbody>
                             </table>
                         </div>
@@ -345,7 +352,7 @@
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
-    <script src="portal.js?v=126"></script>
+    <script src="portal.js?v=127"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

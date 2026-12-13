@@ -637,3 +637,34 @@ html.themed .jr-matrix tbody tr:hover td { background: var(--t-soft); }
 .jr-matrix tr.jr-kinds th { border-bottom: 0; padding-bottom: 0; color: #919191; }
 .jr-matrix th.jr-kind { text-align: center; border-left: 1px solid #e3e3e3; border-right: 1px solid #e3e3e3; }
 .tk-tabs { margin-top: -6px; }
+/* журнал групи: борги, хто не здав, великі списки */
+.jr-groups { margin: 0 0 12px; }
+.jr-groups button .muted { font-weight: 400; }
+.jr-check { display: inline-flex; gap: 8px; align-items: center; margin: 2px 0 10px; cursor: pointer; }
+.jr-sum { margin: 0 0 8px; }
+.jr-legend { font-size: 0.85rem; color: #6b6b6b; margin: 0 0 8px; }
+.jr-legend span { display: inline-block; min-width: 2.4em; text-align: center; padding: 0 4px; margin-left: 10px; border-radius: 4px; font-weight: 700; }
+.jr-legend span:first-child { margin-left: 0; }
+.jr-c-ok { color: #1f6f3a; }
+.jr-c-wait { color: #8a5a00; background: #fff4d6; }
+.jr-c-miss { color: #b3261e; background: #fdecea; }
+.jr-sum .jr-c-miss, .jr-sum .jr-c-wait, .jr-sum .jr-c-ok { background: none; font-weight: 700; }
+.jr-matrix td.jr-c-miss { font-weight: 400; }
+.jr-matrix td.jr-c-wait button { all: unset; cursor: pointer; text-decoration: underline; font-weight: 700; }
+.jr-matrix td.jr-num { text-align: center; white-space: nowrap; }
+.jr-matrix th.jr-sumh { white-space: nowrap; }
+.jr-matrix button.jr-h { all: unset; cursor: pointer; display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }
+.jr-matrix button.jr-h:focus-visible, .jr-matrix td.jr-c-wait button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.jr-matrix tr.jr-debtor td.jr-st { box-shadow: inset 3px 0 0 #b3261e; }
+.jr-matrix tfoot td { font-weight: 700; border-top: 2px solid #e3e3e3; background: #fafafa; }
+.jr-scroll { max-height: 70vh; overflow: auto; }
+.jr-scroll .jr-matrix thead th { position: sticky; top: 0; background: #fff; z-index: 2; }
+.jr-scroll .jr-matrix thead tr:nth-child(2) th { top: 26px; }
+.jr-scroll .jr-matrix thead th.jr-st { z-index: 3; }
+.jr-scroll .jr-matrix tfoot td { position: sticky; bottom: 0; z-index: 2; }
+.jr-scroll .jr-matrix tfoot td.jr-st { z-index: 3; }
+.jr-who { position: relative; margin: 0 0 10px; padding: 10px 36px 10px 12px; border: 1px solid #f1c3bf; background: #fdf6f5; border-radius: 6px; }
+.jr-who-x { position: absolute; top: 4px; right: 6px; background: none; border: 0; font-size: 1.3rem; cursor: pointer; line-height: 1; }
+html.themed .jr-scroll .jr-matrix thead th, html.themed .jr-matrix tfoot td { background: var(--t-bg); color: var(--t-fg); }
+html.themed .jr-who { background: var(--t-soft); border-color: var(--t-fg); color: var(--t-fg); }
+html.themed .jr-c-wait, html.themed .jr-c-miss { background: var(--t-soft); }

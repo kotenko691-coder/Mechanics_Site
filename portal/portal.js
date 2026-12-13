@@ -1768,7 +1768,7 @@
     Object.keys(SUBJ_DEFAULT).forEach(function (k) { subs[SUBJ_DEFAULT[k]] = 1; });
     jr.grades.forEach(function (x) { if (x.subject) subs[x.subject] = 1; });
     $('#jr-subjects').innerHTML = Object.keys(subs).map(function (s) { return '<option value="' + esc(s) + '">'; }).join('');
-    setSel($('#jr-filter'), gOpts(true), $('#jr-filter').value, defGroup());
+    jrGroup();
     jrSubjFilter();
     var mode = '';
     try { mode = localStorage.getItem('jrMode') || ''; } catch (err) {}
@@ -1777,13 +1777,14 @@
   }
 
   function jrSubjFilter(reset) {
-    var g = $('#jr-filter').value, subs = {};
+    var g = jrGroup(), subs = {};
     if (reset || !$('#jr-fsubj').options.length) $('#jr-fsubj').innerHTML = '';
-    if (g && SUBJ_DEFAULT[g]) subs[SUBJ_DEFAULT[g]] = 1;
-    jr.grades.forEach(function (x) { if (x.subject && (!g || x.group === g)) subs[x.subject] = 1; });
+    if (SUBJ_DEFAULT[g]) subs[SUBJ_DEFAULT[g]] = 1;
+    (jrItems[g] || []).forEach(function (i) { if (i.subj) subs[i.subj] = 1; });
+    jr.grades.forEach(function (x) { if (x.subject && x.group === g) subs[x.subject] = 1; });
     var list = Object.keys(subs).sort(function (a, b) { return a.localeCompare(b, 'uk'); });
-    setSel($('#jr-fsubj'), '<option value="">Усі предмети</option>' + list.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join(''),
-      $('#jr-fsubj').value, list.length === 1 ? list[0] : (SUBJ_DEFAULT[g] || ''));
+    setSel($('#jr-fsubj'), (list.length > 1 ? '<option value="">Усі предмети</option>' : '') + list.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join(''),
+      $('#jr-fsubj').value, SUBJ_DEFAULT[g] || list[0] || '');
   }
 
   /* --- роботи на перевірку --- */
@@ -1875,6 +1876,11 @@
     jr.grades.slice().reverse().forEach(function (x) {
       if (x.group === g && same(x.subject, subj) && x.work && !ws[x.work.toLowerCase()]) { ws[x.work.toLowerCase()] = 1; wl.push(x.work); }
     });
+    (jrItems[g] || []).forEach(function (i) {
+      var t = i.kind === 'test' ? 'Тест: ' + i.title : i.title;
+      if (same(i.subj, subj) && !ws[t.toLowerCase()]) { ws[t.toLowerCase()] = 1; wl.push(t); }
+    });
+    if (!jrItems[g]) jrLoadItems(g).then(function () { if (admTab === 'grade' && $('#jr-group').value === g) jrGrid(); });
     $('#jr-works-list').innerHTML = wl.map(function (w) { return '<option value="' + esc(w) + '">'; }).join('');
     jrCount();
   }
@@ -1934,90 +1940,247 @@
     step(0);
   });
 
-  /* --- журнал: таблиця або список --- */
-  function journalRows() {
-    var g = $('#jr-filter').value, sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value;
-    return jr.grades.filter(function (x) { return (!g || x.group === g) && (!sb || x.subject === sb) && (!kd || gKind(x) === kd); });
+  /* --- журнал групи: хто що здав, хто що винен --- */
+  var jrG = '', jrItems = {}, jrLoading = {};
+  function jrGroup() {
+    if (me.groups.indexOf(jrG) < 0) {
+      var st = '';
+      try { st = localStorage.getItem('jrG') || ''; } catch (err) {}
+      jrG = me.groups.indexOf(st) >= 0 ? st : defGroup();
+    }
+    return jrG;
   }
-  function matrixData() {
-    var g = $('#jr-filter').value, sb = $('#jr-fsubj').value, rows = journalRows();
-    var cols = [], ck = {}, cells = {}, studs = {}, list = [], kinds = [];
-    rows.slice().sort(function (a, b) { return kindIdx(gKind(a)) - kindIdx(gKind(b)) || new Date(a.date) - new Date(b.date); }).forEach(function (x) {
-      var key = (sb ? '' : x.subject + ': ') + x.work;
-      if (!ck[key]) { ck[key] = 1; cols.push(key); kinds.push(gKind(x)); }
-      var c = x.email + '|' + key;
-      (cells[c] = cells[c] || []).push(x);
-      if (!studs[x.email]) studs[x.email] = { email: x.email, name: x.name, group: x.group };
+  // роботи, які є на сайті для групи: практичні, зошити, тести
+  function jrLoadItems(g) {
+    if (!g || jrItems[g] || jrLoading[g]) return jrLoading[g] || Promise.resolve(jrItems[g] || null);
+    jrLoading[g] = api('lectures', { group: g }, true).then(function (r) {
+      var list = JSON.parse(JSON.stringify((r && r.items) || [])), keep = viewGroup;
+      viewGroup = g;
+      try { prepItems(list); } finally { viewGroup = keep; }
+      jrItems[g] = list.filter(function (i) { var s = i.section || 'lec'; return s === 'prac' || s === 'zosh' || s === 'test'; })
+        .map(function (i, n) { return { tid: i.section === 'test' ? 'test|' + i.id : '', kind: i.section, title: i.title, subj: i.subject || '', n: n }; });
+      delete jrLoading[g];
+      return jrItems[g];
+    }).catch(function (err) {
+      delete jrLoading[g];
+      if (err && err.message === 'AUTH') fail(err);
+      jrItems[g] = [];
+      return jrItems[g];
     });
-    activeIn(g).forEach(function (s) { if (!studs[s.email]) studs[s.email] = { email: s.email, name: s.name, group: s.group }; });
-    Object.keys(studs).forEach(function (k) { list.push(studs[k]); });
-    list.sort(function (a, b) { return (a.group + a.name).localeCompare(b.group + b.name, 'uk'); });
-    return { all: !g, cols: cols, kinds: kinds, cells: cells, studs: list, n: rows.length };
+    return jrLoading[g];
   }
+  function jrRenderGroups() {
+    var g = jrGroup();
+    $('#jr-groups').innerHTML = me.groups.map(function (x) {
+      return '<button type="button" data-jg="' + esc(x) + '"' + (x === g ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' +
+        esc(x) + ' <span class="muted">' + activeIn(x).length + '</span></button>';
+    }).join('');
+  }
+  function journalRows() {
+    var g = jrGroup(), sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value;
+    return jr.grades.filter(function (x) { return x.group === g && (!sb || same(x.subject, sb)) && (!kd || gKind(x) === kd); });
+  }
+  // таблиця групи: стовпці — роботи, рядки — студенти
+  function matrixFor(g, sb, kd) {
+    var its = (jrItems[g] || []).filter(function (i) { return (!sb || same(i.subj, sb)) && (!kd || i.kind === kd); });
+    var cols = its.map(function (i) { return { key: 'i' + i.n, tid: i.tid, kind: i.kind, title: i.title, subj: i.subj, need: true, n: i.n }; });
+    function colOf(x) {
+      var k = gKind(x), w = String(x.work || ''), t = w.replace(/^Тест:\s*/i, ''), c, i;
+      for (i = 0; i < cols.length; i++) {
+        c = cols[i];
+        if (c.tid && x.id && x.id.indexOf(c.tid) === 0) return c;
+        if (same(c.subj, x.subject) && (same(c.title, w) || (c.kind === 'test' && same(c.title, t)))) return c;
+      }
+      if (kd && k !== kd) return null;
+      c = { key: 'x' + cols.length, tid: '', kind: k, title: k === 'test' ? t : w, subj: x.subject || '', need: false, n: 1e6, d: new Date(x.date) };
+      cols.push(c);
+      return c;
+    }
+    var cells = {}, wait = {};
+    jr.grades.forEach(function (x) {
+      if (x.group !== g || (sb && !same(x.subject, sb))) return;
+      var c = colOf(x);
+      if (c) (cells[x.email + '|' + c.key] = cells[x.email + '|' + c.key] || []).push(x);
+    });
+    jr.works.forEach(function (w) {
+      if (w.group !== g || w.state === 'перевірено' || (sb && !same(w.subject, sb))) return;
+      for (var i = 0; i < cols.length; i++) if (!cols[i].tid && same(cols[i].subj, w.subject) && same(cols[i].title, w.work)) { wait[w.email + '|' + cols[i].key] = w; return; }
+    });
+    cols.sort(function (a, b) { return kindIdx(a.kind) - kindIdx(b.kind) || a.n - b.n || (a.d || 0) - (b.d || 0); });
+    var known = {}, studs = activeIn(g).map(function (s) { known[s.email] = 1; return { email: s.email, name: s.name }; });
+    jr.grades.forEach(function (x) { if (x.group === g && !known[x.email] && (!sb || same(x.subject, sb))) { known[x.email] = 1; studs.push({ email: x.email, name: x.name, gone: true }); } });
+    studs.sort(function (a, b) { return a.name.localeCompare(b.name, 'uk'); });
+    studs.forEach(function (s) {
+      s.debt = []; s.wait = 0;
+      cols.forEach(function (c) {
+        var k = s.email + '|' + c.key;
+        if (cells[k]) return;
+        if (wait[k]) s.wait++;
+        else if (c.need && !s.gone) s.debt.push(c);
+      });
+    });
+    cols.forEach(function (c) {
+      c.done = 0; c.miss = [];
+      studs.forEach(function (s) {
+        if (s.gone) return;
+        var k = s.email + '|' + c.key;
+        if (cells[k] || wait[k]) c.done++; else if (c.need) c.miss.push(s.name);
+      });
+    });
+    return { g: g, sb: sb, cols: cols, cells: cells, wait: wait, studs: studs, n: studs.filter(function (s) { return !s.gone; }).length };
+  }
+  function colName(c, m) { return (m.sb ? '' : (c.subj ? c.subj + ': ' : '')) + c.title; }
+  function cellVal(m, s, c) {
+    var k = s.email + '|' + c.key, v = m.cells[k];
+    if (v) return { t: v.map(function (x) { return x.grade; }).join(', '), cls: 'ok', v: v };
+    if (m.wait[k]) return { t: 'здано', cls: 'wait' };
+    if (c.need && !s.gone) return { t: '—', cls: 'miss' };
+    return { t: '', cls: '' };
+  }
+  function plural(n, one, few, many) {
+    var a = n % 10, b = n % 100;
+    return n + ' ' + (a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many);
+  }
+  var jrWho = '';
   function renderJournalView() {
     if (!jr) return;
-    var mode = $('#jr-mode').value;
-    $('#jr-search-box').hidden = mode !== 'list';
+    jrRenderGroups();
+    var g = jrGroup(), mode = $('#jr-mode').value;
     $('#jr-grid-view').hidden = mode !== 'grid';
     $('#jr-list-view').hidden = mode !== 'list';
-    var rows = journalRows();
-    $('#jr-empty').hidden = rows.length > 0;
-    if (mode === 'grid') {
-      var m = matrixData();
-      $('#jr-grid-view').hidden = !m.n;
-      var spans = [];
-      m.kinds.forEach(function (k) { var l = spans[spans.length - 1]; if (l && l.k === k) l.n++; else spans.push({ k: k, n: 1 }); });
-      $('#jr-matrix').innerHTML = '<thead><tr class="jr-kinds"><th class="jr-st"></th>' + (m.all ? '<th></th>' : '') +
-        spans.map(function (sp) { return '<th colspan="' + sp.n + '" class="jr-kind">' + esc(kindName(sp.k)) + '</th>'; }).join('') + '</tr>' +
-        '<tr><th class="jr-st">Студент</th>' + (m.all ? '<th>Група</th>' : '') +
-        m.cols.map(function (c) { return '<th class="jr-col" title="' + esc(c) + '">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        m.studs.map(function (s) {
-          return '<tr><td class="jr-st">' + esc(s.name) + '</td>' + (m.all ? '<td>' + esc(s.group) + '</td>' : '') +
-            m.cols.map(function (c) {
-              var v = m.cells[s.email + '|' + c];
-              if (!v) return '<td class="jr-c"></td>';
-              var tip = v.map(function (x) { return x.grade + ' · ' + fmtDate(x.date) + (x.comment ? ' · ' + x.comment : ''); }).join('\n');
-              return '<td class="jr-c' + (v.some(function (x) { return x.comment; }) ? ' has-c' : '') + '" title="' + esc(tip) + '">' + esc(v.map(function (x) { return x.grade; }).join(', ')) + '</td>';
-            }).join('') + '</tr>';
-        }).join('') + '</tbody>';
-    } else {
-      var q = ($('#jr-search').value || '').trim().toLowerCase();
-      var lr = rows.filter(function (x) { return !q || (x.name + ' ' + x.work).toLowerCase().indexOf(q) >= 0; }).slice().reverse();
+    $('#jr-debt').parentNode.hidden = mode !== 'grid';
+    var q = ($('#jr-search').value || '').trim().toLowerCase();
+    if (mode === 'list') {
+      $('#jr-sum').textContent = ''; $('#jr-who').hidden = true;
+      var lr = journalRows().filter(function (x) { return !q || (x.name + ' ' + x.work).toLowerCase().indexOf(q) >= 0; }).slice().reverse();
+      $('#jr-empty').textContent = 'Оцінок поки немає.';
+      $('#jr-empty').hidden = lr.length > 0;
       $('#jr-body').innerHTML = lr.map(function (x) {
         var isTest = x.id.indexOf('test|') === 0;
-        return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + esc(x.subject) + '</td><td>' + esc(x.work) +
+        return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.subject) + '</td><td>' + esc(x.work) +
           '</td><td><b>' + esc(x.grade) + '</b></td><td>' + esc(x.comment) + '</td><td>' + esc(fmtDate(x.date)) +
           '</td><td><button type="button" data-row="' + x.row + '" data-id="' + esc(x.id) + '" data-email="' + esc(x.email) + '" data-test="' + (isTest ? 1 : 0) + '">' +
           (isTest ? 'Дозволити пройти знову' : 'Видалити') + '</button></td></tr>';
       }).join('');
+      return;
     }
+    if (!jrItems[g]) {
+      $('#jr-sum').textContent = 'Завантажую список робіт групи…';
+      $('#jr-matrix').innerHTML = '';
+      jrLoadItems(g).then(function () { if (jrGroup() === g) { jrSubjFilter(); renderJournalView(); } });
+      return;
+    }
+    var m = matrixFor(g, $('#jr-fsubj').value, $('#jr-fkind').value);
+    var debtors = m.studs.filter(function (s) { return s.debt.length; }).length;
+    var waitN = m.studs.reduce(function (a, s) { return a + s.wait; }, 0);
+    var need = m.cols.filter(function (c) { return c.need; }).length;
+    $('#jr-sum').innerHTML = '<b>' + esc(g) + '</b>: ' + plural(m.n, 'студент', 'студенти', 'студентів') + ' · ' + plural(need, 'робота', 'роботи', 'робіт') + ' на сайті' +
+      (need ? ' · <span class="' + (debtors ? 'jr-c-miss' : 'jr-c-ok') + '">' + (debtors ? 'мають борги: ' + debtors : 'боргів немає') + '</span>' : '') +
+      (waitN ? ' · <span class="jr-c-wait">чекають перевірки: ' + waitN + '</span>' : '');
+    var studs = m.studs.filter(function (s) {
+      return (!q || s.name.toLowerCase().indexOf(q) >= 0) && (!$('#jr-debt').checked || s.debt.length);
+    });
+    $('#jr-empty').textContent = !m.cols.length && !m.studs.length ? 'У групі поки немає студентів і робіт.' :
+      !studs.length ? ($('#jr-debt').checked && !q ? 'Боргів немає: усі здали все.' : 'Нікого не знайдено.') : '';
+    $('#jr-empty').hidden = !!studs.length;
+    $('#jr-grid-view').hidden = !studs.length;
+    var spans = [];
+    m.cols.forEach(function (c) { var l = spans[spans.length - 1]; if (l && l.k === c.kind) l.n++; else spans.push({ k: c.kind, n: 1 }); });
+    $('#jr-matrix').innerHTML = '<thead><tr class="jr-kinds"><th class="jr-st"></th>' +
+      spans.map(function (sp) { return '<th colspan="' + sp.n + '" class="jr-kind">' + esc(kindName(sp.k)) + '</th>'; }).join('') +
+      '<th colspan="2" class="jr-kind">Підсумок</th></tr>' +
+      '<tr><th class="jr-st">Студент</th>' +
+      m.cols.map(function (c) {
+        return '<th class="jr-col"><button type="button" class="jr-h" data-col="' + c.key + '" title="Хто не здав: ' + esc(colName(c, m)) + '">' + esc(colName(c, m)) + '</button></th>';
+      }).join('') + '<th class="jr-sumh">Борги</th><th class="jr-sumh">На перевірці</th></tr></thead><tbody>' +
+      studs.map(function (s) {
+        return '<tr' + (s.debt.length ? ' class="jr-debtor"' : '') + '><td class="jr-st">' + esc(s.name) + (s.gone ? ' <span class="muted">(не в списку)</span>' : '') + '</td>' +
+          m.cols.map(function (c) {
+            var v = cellVal(m, s, c);
+            if (v.cls === 'wait') return '<td class="jr-c jr-c-wait"><button type="button" class="jr-go" title="Відкрити роботу на перевірку">здано</button></td>';
+            var tip = v.v ? v.v.map(function (x) { return x.grade + ' · ' + fmtDate(x.date) + (x.comment ? ' · ' + x.comment : ''); }).join('\n') : (v.cls === 'miss' ? 'Не здано: ' + c.title : '');
+            return '<td class="jr-c' + (v.cls ? ' jr-c-' + v.cls : '') + (v.v && v.v.some(function (x) { return x.comment; }) ? ' has-c' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(v.t) + '</td>';
+          }).join('') +
+          '<td class="jr-num' + (s.debt.length ? ' jr-c-miss' : '') + '"' + (s.debt.length ? ' title="' + esc(s.debt.map(function (c) { return c.title; }).join('\n')) + '"' : '') + '>' + (s.debt.length || '') + '</td>' +
+          '<td class="jr-num">' + (s.wait || '') + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td class="jr-st">Здали</td>' +
+      m.cols.map(function (c) { return '<td class="jr-num">' + (c.need ? c.done + ' з ' + m.n : '') + '</td>'; }).join('') + '<td></td><td></td></tr></tfoot>';
+    jrShowWho(m);
   }
-  $('#jr-filter').addEventListener('change', function () { jrSubjFilter(true); renderJournalView(); });
-  $('#jr-fsubj').addEventListener('change', renderJournalView);
-  $('#jr-fkind').addEventListener('change', renderJournalView);
+  function jrShowWho(m) {
+    var box = $('#jr-who'), c = null;
+    m.cols.forEach(function (x) { if (x.key === jrWho) c = x; });
+    if (!c) { box.hidden = true; return; }
+    box.innerHTML = '<button type="button" class="jr-who-x" aria-label="Закрити">×</button><b>' + esc(colName(c, m)) + '</b>: ' +
+      (c.need ? (c.miss.length ? 'не здали ' + c.miss.length + ' з ' + m.n + ': ' + esc(c.miss.join(', ')) : 'здали всі ' + m.n + '.') :
+        'здали ' + c.done + ' з ' + m.n + '. Цієї роботи немає на сайті, тому відсутні оцінки не рахуються як борги.');
+    box.hidden = false;
+  }
+  $('#jr-groups').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-jg]');
+    if (!b) return;
+    jrG = b.getAttribute('data-jg'); jrWho = '';
+    try { localStorage.setItem('jrG', jrG); } catch (err) {}
+    jrSubjFilter(true); renderJournalView();
+  });
+  $('#jr-matrix').addEventListener('click', function (e) {
+    var h = e.target.closest('button[data-col]');
+    if (h) { jrWho = jrWho === h.getAttribute('data-col') ? '' : h.getAttribute('data-col'); renderJournalView(); return; }
+    if (e.target.closest('.jr-go')) { $('#jr-wgroup').value = jrGroup(); renderWorks(); setAdmTab('check'); }
+  });
+  $('#jr-who').addEventListener('click', function (e) { if (e.target.closest('.jr-who-x')) { jrWho = ''; $('#jr-who').hidden = true; } });
+  $('#jr-fsubj').addEventListener('change', function () { jrWho = ''; renderJournalView(); });
+  $('#jr-fkind').addEventListener('change', function () { jrWho = ''; renderJournalView(); });
   $('#jr-search').addEventListener('input', renderJournalView);
+  $('#jr-debt').addEventListener('change', renderJournalView);
   $('#jr-mode').addEventListener('change', function () {
     try { localStorage.setItem('jrMode', $('#jr-mode').value); } catch (err) {}
     renderJournalView();
   });
 
-  $('#jr-csv').addEventListener('click', function () {
-    if (!jr) return;
-    var m = matrixData();
-    function cell(v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-    var lines = [[''].concat(m.all ? [''] : [], m.kinds.map(kindName)).map(cell).join(';'), ['Студент'].concat(m.all ? ['Група'] : [], m.cols).map(cell).join(';')];
-    m.studs.forEach(function (s) {
-      lines.push([s.name].concat(m.all ? [s.group] : [], m.cols.map(function (c) {
-        return (m.cells[s.email + '|' + c] || []).map(function (x) { return x.grade; }).join(', ');
-      })).map(cell).join(';'));
+  /* --- вивантаження журналу в таблицю --- */
+  function csvCell(v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function csvGroup(m) {
+    var lines = [['', ''].concat(m.cols.map(function (c, i) { return i && m.cols[i - 1].kind === c.kind ? '' : kindName(c.kind); }), ['Підсумок', ''])];
+    lines.push(['№', 'Студент'].concat(m.cols.map(function (c) { return colName(c, m); }), ['Борги', 'На перевірці']));
+    m.studs.forEach(function (s, i) {
+      lines.push([i + 1, s.name + (s.gone ? ' (не в списку)' : '')].concat(m.cols.map(function (c) { return cellVal(m, s, c).t; }), [s.debt.length, s.wait]));
     });
-    var name = 'Журнал ' + ($('#jr-filter').value || 'усі групи') + ($('#jr-fsubj').value ? ' ' + $('#jr-fsubj').value : '') + '.csv';
+    lines.push(['', 'Здали'].concat(m.cols.map(function (c) { return c.need ? c.done + ' з ' + m.n : ''; }), ['', '']));
+    return lines.map(function (l) { return l.map(csvCell).join(';'); });
+  }
+  function today() { return fmtDate(new Date()); }
+  function saveCsv(name, lines) {
     if (!window.URL || !URL.createObjectURL) { say('Цей браузер не вміє зберігати файл.', true); return; }
     var url = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     var a = document.createElement('a');
-    a.href = url; a.download = name;
+    a.href = url; a.download = name.replace(/[\\/:*?"<>|]+/g, ' ');
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  $('#jr-csv').addEventListener('click', function () {
+    if (!jr) return;
+    var g = jrGroup(), sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value;
+    jrLoadItems(g).then(function () {
+      var m = matrixFor(g, sb, kd);
+      saveCsv('Журнал ' + g + (sb ? ' ' + sb : '') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv',
+        [csvCell('Журнал: ' + g + (sb ? ', ' + sb : '') + ', станом на ' + today())].concat(csvGroup(m)));
+    });
+  });
+  $('#jr-csv-all').addEventListener('click', function () {
+    if (!jr) return;
+    var kd = $('#jr-fkind').value;
+    Promise.all(me.groups.map(jrLoadItems)).then(function () {
+      var lines = [];
+      me.groups.forEach(function (g) {
+        var sb = SUBJ_DEFAULT[g] || '';
+        var m = matrixFor(g, sb, kd);
+        if (lines.length) lines.push('', '');
+        lines.push(csvCell('Журнал: ' + g + (sb ? ', ' + sb : '') + ', станом на ' + today()));
+        lines = lines.concat(csvGroup(m));
+      });
+      saveCsv('Журнал усі групи' + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv', lines);
+    });
   });
 
   $('#jr-body').addEventListener('click', function (e) {
