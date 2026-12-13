@@ -556,3 +556,84 @@ body:has(#v-login) header h1 { font-size: clamp(28px, 4vw, 42px); margin-bottom:
 .jr-files { margin: 6px 0; display: flex; gap: 12px; flex-wrap: wrap; }
 .jr-gr { margin: 6px 0 0; }
 .jr-gr input { flex: 1 1 200px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 3px; font-size: 15px; }
+
+/* ---------- кабінет викладача: вкладки, підсумки, зручні форми ---------- */
+.adm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+.adm-head h2 { margin-bottom: 8px; }
+.adm-links { margin: 0 0 12px; font-size: 14px; }
+.adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 8px 0 24px; }
+.adm-stats button { text-align: left; background: #fff; color: #000; border: 1px solid #e3e3e3; border-top: 2px solid #000; border-radius: 0; padding: 14px 16px; cursor: pointer; font: inherit; }
+.adm-stats button:hover { background: #fafafa; }
+.adm-stats button.hot { background: #000; color: #fff; border-color: #000; }
+.adm-stats b { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; }
+.adm-stats span { font-size: 13px; opacity: .8; }
+.adm-tabs { margin-bottom: 22px; }
+.adm-tabs button { padding: 12px 16px; }
+.adm-badge { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 4px; background: #000; color: #fff; border-radius: 10px; font-size: 11px; letter-spacing: 0; text-align: center; }
+.adm-pane h3:first-child { margin-top: 0; }
+.adm-pane h3 { margin-top: 32px; }
+
+/* рядок полів з підписами над ними */
+.adm-bar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin: 10px 0 18px; }
+.fld { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+.fld-s { flex: 0 1 170px; }
+.fld-xs { flex: 0 1 130px; }
+.fld label, form .fld label { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #919191; }
+.fld input, .fld select { width: 100%; max-width: none; border: 0; border-bottom: 1px solid #000; border-radius: 0; background: #fff; padding: 9px 2px; font-size: 16px; color: #000; }
+.fld input:focus, .fld select:focus { outline: none; box-shadow: 0 1px 0 #000; }
+.adm-bar .btn, form.adm-bar .btn { margin-top: 0; padding: 12px 22px; }
+.adm-note { flex: 1 1 360px; margin: 0; }
+
+/* роботи на перевірку */
+.jr-works { display: grid; gap: 12px; }
+.jr-work { border: 1px solid #e3e3e3; border-left: 2px solid #000; border-radius: 0; padding: 14px 16px; margin: 0; }
+.jr-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.jr-what { margin: 4px 0 8px; font-size: 17px; font-weight: 600; color: #000; }
+.jr-files { margin: 0 0 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.jr-file { display: inline-block; padding: 6px 12px; border: 1px solid #000; text-decoration: none; font-size: 14px; }
+.jr-file:hover { background: #000; color: #fff; }
+.jr-gr { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.jr-gr input { flex: 3 1 220px; padding: 9px 2px; border: 0; border-bottom: 1px solid #000; border-radius: 0; font-size: 16px; background: #fff; color: #000; }
+.jr-gr input.jr-g { flex: 0 1 110px; font-weight: 700; }
+.jr-gr input:focus { outline: none; box-shadow: 0 1px 0 #000; }
+.jr-gr .btn { margin: 0; padding: 10px 18px; }
+.jr-none { padding: 18px 0; }
+
+/* оцінки всій групі */
+.jr-grid td { vertical-align: middle; }
+.jr-grid input { width: 100%; border: 0; border-bottom: 1px solid #c8c8c8; border-radius: 0; padding: 6px 2px; font-size: 15px; background: transparent; color: #000; }
+.jr-grid input:focus { outline: none; border-bottom-color: #000; box-shadow: 0 1px 0 #000; }
+.jr-grid .jg { max-width: 90px; font-weight: 700; }
+.jr-grid tr.saved td { background: #f3faf5; }
+.jr-have { color: #555; white-space: nowrap; }
+.adm-save { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 18px 0 8px; }
+.adm-save .btn { margin: 0; }
+
+/* журнал-таблиця */
+.jr-matrix th.jr-col { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jr-matrix td.jr-c { text-align: center; font-weight: 700; white-space: nowrap; }
+.jr-matrix td.has-c { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.jr-matrix .jr-st { position: sticky; left: 0; background: #fff; z-index: 1; white-space: nowrap; }
+.jr-matrix tbody tr:hover td { background: #fafafa; }
+#jr-grid-view .btn { margin: 4px 0 0; }
+
+/* повідомлення в кабінеті викладача: внизу екрана, щоб було видно біля кнопки */
+body[data-view="v-admin"] #msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: min(92vw, 640px); margin: 0; box-shadow: 0 6px 24px rgba(0,0,0,.18); background: #fff; border: 1px solid #000; border-left-width: 3px; }
+body[data-view="v-admin"] #msg.error { border-color: #b42318; }
+
+@media (max-width: 640px) {
+  .fld-s, .fld-xs { flex: 1 1 140px; }
+  .adm-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .adm-tabs button { white-space: nowrap; }
+}
+
+/* інший колір фону сайту */
+html.themed .adm-stats button, html.themed .jr-matrix .jr-st, html.themed .fld input, html.themed .fld select, html.themed .jr-gr input, html.themed body[data-view="v-admin"] #msg { background: var(--t-bg); color: var(--t-fg); }
+html.themed .adm-stats button.hot, html.themed .adm-badge { background: var(--t-fg); color: var(--t-bg); }
+html.themed .adm-stats button, html.themed .jr-work, html.themed .jr-file, html.themed .fld input, html.themed .fld select, html.themed .jr-gr input { border-color: var(--t-fg); }
+html.themed .jr-what, html.themed .jr-grid input { color: var(--t-fg); }
+html.themed .jr-grid tr.saved td { background: var(--t-soft); }
+html.themed .jr-matrix tbody tr:hover td { background: var(--t-soft); }
+.jr-matrix tr.jr-kinds th { border-bottom: 0; padding-bottom: 0; color: #919191; }
+.jr-matrix th.jr-kind { text-align: center; border-left: 1px solid #e3e3e3; border-right: 1px solid #e3e3e3; }
+.tk-tabs { margin-top: -6px; }

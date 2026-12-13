@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=56">
+    <link rel="stylesheet" href="portal.css?v=57">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -21,7 +21,7 @@
         <a href="#" id="nav-home" hidden>Матеріали</a>
         <a href="#" id="nav-my" hidden>Мої справи</a>
         <a href="#" id="nav-tasks" hidden>Завдання</a>
-        <a href="#" id="nav-rating" hidden>Рейтинг</a>
+        <a href="#" id="nav-journal" hidden>Журнал</a>
         <a href="#" id="nav-calc" hidden>Калькулятори</a>
         <a href="#" id="nav-hall" hidden>3D-хол</a>
         <a href="#" id="nav-admin" hidden>Кабінет викладача</a>
@@ -90,7 +90,11 @@
         <!-- Рейтинг -->
         <section id="v-rating" hidden>
             <div class="card">
-                <h2>Рейтинг</h2>
+                <h2>Завдання</h2>
+                <div class="tabs tk-tabs" role="tablist">
+                    <button type="button" data-tk="tasks">Завдання</button>
+                    <button type="button" data-tk="rating" class="on">Рейтинг: хто скільки набрав</button>
+                </div>
                 <div id="rt-hero" class="rt-hero"></div>
                 <div id="rt-top-wrap" hidden>
                 <h3>Топ-5 студентів</h3>
@@ -112,6 +116,10 @@
         <section id="v-tasks" hidden>
             <div class="card">
                 <h2>Завдання</h2>
+                <div class="tabs tk-tabs" role="tablist">
+                    <button type="button" data-tk="tasks" class="on">Завдання</button>
+                    <button type="button" data-tk="rating">Рейтинг: хто скільки набрав</button>
+                </div>
                 <p class="muted">Розв’яжіть задачу з механіки й вийдіть із кімнати. Чим швидше, тим більше балів. Спроба одна.</p>
                 <p class="muted">Ці самі кімнати є в 3D-холі (кнопка «3D-хол» у меню). Результат зараховується один раз.</p>
                 <ul id="tk-list" class="tk-list"></ul>
@@ -176,91 +184,146 @@
                 <div id="my-todo"></div>
                 <h3>Зроблено</h3>
                 <div id="my-done"></div>
-                <h3>Мої оцінки</h3>
+                <h3 id="my-grades-h">Мої оцінки</h3>
                 <div id="my-grades"></div>
             </div>
         </section>
 
         <!-- Кабінет викладача -->
         <section id="v-admin" hidden>
-            <div class="card">
-                <h2>Кабінет викладача</h2>
-                <p>
-                    <a id="adm-sheet" href="#" target="_blank" rel="noopener">Таблиця студентів</a> ·
-                    <a id="adm-folder" href="#" target="_blank" rel="noopener">Папка з лекціями на Диску</a>
-                </p>
-                <div id="jr-wrap" class="jr-wrap" hidden>
-                    <h3>Журнал</h3>
-                    <h4>Роботи на перевірку <span id="jr-cnt"></span></h4>
-                    <p class="muted">Фото й файли, які студенти здали з практичних і зошитів. Після оцінки робота зникає з цього списку, а оцінка з’являється у студента.</p>
-                    <div id="jr-works"></div>
-                    <h4>Поставити оцінку вручну</h4>
-                    <p class="muted">Наприклад, за контрольну, яку студенти писали на парі.</p>
-                    <form id="jr-form" class="code-form">
-                        <select id="jr-group" aria-label="Група"></select>
-                        <select id="jr-student" aria-label="Студент"></select>
-                        <input id="jr-subject" type="text" list="jr-subjects" maxlength="60" placeholder="Предмет" aria-label="Предмет" autocomplete="off">
-                        <datalist id="jr-subjects"></datalist>
-                        <input id="jr-work" type="text" maxlength="150" placeholder="Робота" aria-label="Робота" autocomplete="off">
-                        <input id="jr-grade" type="text" maxlength="20" placeholder="Оцінка" aria-label="Оцінка" autocomplete="off" style="max-width:120px">
-                        <input id="jr-comment" type="text" maxlength="500" placeholder="Коментар (необов’язково)" aria-label="Коментар" autocomplete="off">
-                        <button class="btn" type="submit">Поставити оцінку</button>
-                    </form>
-                    <h4>Усі оцінки</h4>
-                    <p><label for="jr-filter">Група: </label><select id="jr-filter" aria-label="Фільтр журналу за групою"></select></p>
+            <div class="card adm">
+                <div class="adm-head">
+                    <h2>Кабінет викладача</h2>
+                    <p class="adm-links">
+                        <a id="adm-sheet" href="#" target="_blank" rel="noopener">Таблиця студентів</a> ·
+                        <a id="adm-folder" href="#" target="_blank" rel="noopener">Папка з лекціями на Диску</a>
+                    </p>
+                </div>
+
+                <div id="adm-stats" class="adm-stats"></div>
+
+                <div id="adm-tabs" class="tabs adm-tabs" role="tablist">
+                    <button type="button" data-at="check" data-j="1">Перевірка <span id="jr-cnt" class="adm-badge" hidden></span></button>
+                    <button type="button" data-at="grade" data-j="1">Оцінити групу</button>
+                    <button type="button" data-at="journal" data-j="1">Журнал</button>
+                    <button type="button" data-at="students">Студенти</button>
+                    <button type="button" data-at="points">Бали й завдання</button>
+                    <button type="button" data-at="settings">Код семестру</button>
+                </div>
+
+                <!-- Перевірка зданих робіт -->
+                <div class="adm-pane" data-pane="check" hidden>
+                    <div class="adm-bar">
+                        <div class="fld fld-s"><label for="jr-wgroup">Група</label><select id="jr-wgroup"></select></div>
+                        <p class="muted adm-note">Фото й файли з практичних і зошитів. Впишіть оцінку й натисніть Enter: робота зникне зі списку, а оцінку студент побачить у «Мої справи».</p>
+                    </div>
+                    <div id="jr-works" class="jr-works"></div>
+                </div>
+
+                <!-- Оцінки всій групі одразу -->
+                <div class="adm-pane" data-pane="grade" hidden>
+                    <p class="muted">Наприклад, за контрольну на парі. Оберіть групу й роботу, впишіть оцінки тим, хто писав, і збережіть усе однією кнопкою. Порожні рядки пропускаються.</p>
+                    <div class="adm-bar">
+                        <div class="fld fld-s"><label for="jr-group">Група</label><select id="jr-group"></select></div>
+                        <div class="fld"><label for="jr-subject">Предмет</label><input id="jr-subject" type="text" list="jr-subjects" maxlength="60" autocomplete="off"><datalist id="jr-subjects"></datalist></div>
+                        <div class="fld"><label for="jr-work">Робота</label><input id="jr-work" type="text" list="jr-works-list" maxlength="150" placeholder="Наприклад: Контрольна 1" autocomplete="off"><datalist id="jr-works-list"></datalist></div>
+                    </div>
                     <div class="table-wrap">
-                        <table class="adm-table">
-                            <thead><tr><th>Студент</th><th>Група</th><th>Предмет</th><th>Робота</th><th>Оцінка</th><th>Коментар</th><th>Дата</th><th></th></tr></thead>
-                            <tbody id="jr-body"></tbody>
+                        <table class="adm-table jr-grid">
+                            <thead><tr><th>№</th><th>Студент</th><th>Оцінка</th><th>Коментар</th><th>Уже стоїть</th></tr></thead>
+                            <tbody id="jr-grid"></tbody>
                         </table>
+                    </div>
+                    <p id="jr-grid-empty" class="muted" hidden>У цій групі немає активних студентів.</p>
+                    <div class="adm-save">
+                        <button id="jr-save" class="btn" type="button">Зберегти оцінки</button>
+                        <span id="jr-save-info" class="muted"></span>
+                    </div>
+                </div>
+
+                <!-- Журнал: таблиця студент × робота або список -->
+                <div class="adm-pane" data-pane="journal" hidden>
+                    <div class="adm-bar">
+                        <div class="fld fld-s"><label for="jr-filter">Група</label><select id="jr-filter"></select></div>
+                        <div class="fld"><label for="jr-fsubj">Предмет</label><select id="jr-fsubj"></select></div>
+                        <div class="fld fld-s"><label for="jr-fkind">Вид</label><select id="jr-fkind"><option value="">Усе</option><option value="prac">Практичні</option><option value="test">Тести</option><option value="zosh">Зошит</option><option value="other">Контрольні та інше</option></select></div>
+                        <div class="fld fld-s"><label for="jr-mode">Вигляд</label><select id="jr-mode"><option value="grid">Таблиця</option><option value="list">Список</option></select></div>
+                        <div class="fld" id="jr-search-box" hidden><label for="jr-search">Пошук</label><input id="jr-search" type="text" maxlength="60" placeholder="Прізвище або робота" autocomplete="off"></div>
+                    </div>
+                    <div id="jr-grid-view">
+                        <div class="table-wrap"><table class="adm-table jr-matrix" id="jr-matrix"></table></div>
+                        <p class="muted">Наведіть на оцінку, щоб побачити коментар і дату. Видалити оцінку можна у вигляді «Список».</p>
+                        <button id="jr-csv" class="btn btn-ghost" type="button">Скачати таблицю (Excel)</button>
+                    </div>
+                    <div id="jr-list-view" hidden>
+                        <div class="table-wrap">
+                            <table class="adm-table">
+                                <thead><tr><th>Студент</th><th>Група</th><th>Предмет</th><th>Робота</th><th>Оцінка</th><th>Коментар</th><th>Дата</th><th></th></tr></thead>
+                                <tbody id="jr-body"></tbody>
+                            </table>
+                        </div>
                     </div>
                     <p id="jr-empty" class="muted" hidden>Оцінок поки немає.</p>
                 </div>
-                <form id="code-form" class="code-form">
-                    <label for="adm-code">Код семестру</label>
-                    <input id="adm-code" type="text" maxlength="40">
-                    <button class="btn" type="submit">Змінити код</button>
-                </form>
-                <h3>Додати студента</h3>
-                <p class="muted">Вручну: прізвище та ім’я, група і пошта Google. Студент зможе увійти цією поштою без коду семестру.</p>
-                <form id="add-form" class="code-form">
-                    <input id="add-name" type="text" maxlength="80" placeholder="ПІБ" aria-label="ПІБ" autocomplete="off">
-                    <select id="add-group" aria-label="Група"></select>
-                    <input id="add-email" type="email" maxlength="120" placeholder="Пошта (gmail)" aria-label="Пошта" autocomplete="off">
-                    <button class="btn" type="submit">Додати студента</button>
-                </form>
-                <h3>Бали студента</h3>
-                <p class="muted">Поточні бали видно біля імені. «Додати» й «Зняти» змінюють суму та записують причину.</p>
-                <form id="pts-form" class="code-form">
-                    <select id="pts-group" aria-label="Група"></select>
-                    <select id="pts-student" aria-label="Студент"></select>
-                    <input id="pts-task" type="text" maxlength="80" placeholder="Завдання або причина" aria-label="Завдання або причина">
-                    <input id="pts-val" type="number" step="any" min="0" max="1000" placeholder="Бали" aria-label="Бали" style="max-width:110px">
-                    <button class="btn" type="submit" id="pts-add">Додати</button>
-                    <button class="btn btn-ghost" type="submit" id="pts-sub">Зняти</button>
-                </form>
-                <h3>Проходження завдань</h3>
-                <p class="muted">Студент пройшов завдання, але потрібна ще одна спроба? Скиньте його результат. Бали за це завдання віднімуться, і студент зможе пройти знову.</p>
-                <form id="rs-form" class="code-form">
-                    <select id="rs-group" aria-label="Група"></select>
-                    <select id="rs-student" aria-label="Студент"></select>
-                    <select id="rs-task" aria-label="Завдання"></select>
-                    <button class="btn" type="submit" id="rs-btn">Дозволити пройти знову</button>
-                </form>
-                <p id="rs-info" class="muted"></p>
-                <p class="muted">Змінити бали студента лише за це завдання (група, студент і завдання обираються вище):</p>
-                <div class="code-form">
-                    <input id="ts-val" type="number" step="1" min="0" max="1000" placeholder="Бали за завдання" aria-label="Бали за завдання" style="max-width:170px">
-                    <button class="btn" type="button" id="ts-btn">Змінити бали</button>
+
+                <!-- Студенти -->
+                <div class="adm-pane" data-pane="students" hidden>
+                    <div class="adm-bar">
+                        <div class="fld fld-s"><label for="adm-filter">Група</label><select id="adm-filter" aria-label="Фільтр за групою"></select></div>
+                        <div class="fld"><label for="adm-search">Пошук</label><input id="adm-search" type="text" maxlength="60" placeholder="Прізвище або пошта" autocomplete="off"></div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="adm-table">
+                            <thead><tr><th>Студент</th><th>Група</th><th>Пошта</th><th>Тем</th><th>Бали</th><th>Доступ</th></tr></thead>
+                            <tbody id="adm-body"></tbody>
+                        </table>
+                    </div>
+                    <p id="adm-empty" class="muted" hidden>Поки ніхто не зареєструвався.</p>
+                    <h3>Додати студента</h3>
+                    <p class="muted">Студент зможе увійти цією поштою без коду семестру.</p>
+                    <form id="add-form" class="adm-bar">
+                        <div class="fld"><label for="add-name">Прізвище та ім’я</label><input id="add-name" type="text" maxlength="80" autocomplete="off"></div>
+                        <div class="fld fld-s"><label for="add-group">Група</label><select id="add-group"></select></div>
+                        <div class="fld"><label for="add-email">Пошта Google</label><input id="add-email" type="email" maxlength="120" autocomplete="off"></div>
+                        <button class="btn" type="submit">Додати</button>
+                    </form>
                 </div>
-                <p><label for="adm-filter">Група: </label><select id="adm-filter" aria-label="Фільтр за групою"></select></p>
-                <div class="table-wrap">
-                    <table class="adm-table">
-                        <thead><tr><th>Студент</th><th>Група</th><th>Пошта</th><th>Тем</th><th>Бали</th><th>Доступ</th></tr></thead>
-                        <tbody id="adm-body"></tbody>
-                    </table>
+
+                <!-- Бали й завдання -->
+                <div class="adm-pane" data-pane="points" hidden>
+                    <h3>Додати або зняти бали</h3>
+                    <p class="muted">Поточні бали видно біля імені. Сума змінюється, а причина записується.</p>
+                    <form id="pts-form" class="adm-bar">
+                        <div class="fld fld-s"><label for="pts-group">Група</label><select id="pts-group"></select></div>
+                        <div class="fld"><label for="pts-student">Студент</label><select id="pts-student"></select></div>
+                        <div class="fld"><label for="pts-task">Завдання або причина</label><input id="pts-task" type="text" maxlength="80" autocomplete="off"></div>
+                        <div class="fld fld-xs"><label for="pts-val">Бали</label><input id="pts-val" type="number" step="any" min="0" max="1000"></div>
+                        <button class="btn" type="submit" id="pts-add">Додати</button>
+                        <button class="btn btn-ghost" type="submit" id="pts-sub">Зняти</button>
+                    </form>
+                    <h3>Проходження завдань</h3>
+                    <p class="muted">Потрібна ще одна спроба? Скиньте результат: бали за це завдання віднімуться, і студент пройде знову. Або змініть бали лише за це завдання.</p>
+                    <form id="rs-form" class="adm-bar">
+                        <div class="fld fld-s"><label for="rs-group">Група</label><select id="rs-group"></select></div>
+                        <div class="fld"><label for="rs-student">Студент</label><select id="rs-student"></select></div>
+                        <div class="fld"><label for="rs-task">Завдання</label><select id="rs-task"></select></div>
+                    </form>
+                    <p id="rs-info" class="muted"></p>
+                    <div class="adm-bar">
+                        <button class="btn btn-ghost" type="submit" form="rs-form" id="rs-btn">Дозволити пройти знову</button>
+                        <div class="fld fld-xs"><label for="ts-val">Бали за завдання</label><input id="ts-val" type="number" step="1" min="0" max="1000"></div>
+                        <button class="btn" type="button" id="ts-btn">Змінити бали</button>
+                    </div>
                 </div>
-                <p id="adm-empty" class="muted" hidden>Поки ніхто не зареєструвався.</p>
+
+                <!-- Код семестру -->
+                <div class="adm-pane" data-pane="settings" hidden>
+                    <p class="muted">Код, який студенти вводять під час реєстрації. Після зміни старий код більше не діє.</p>
+                    <form id="code-form" class="adm-bar">
+                        <div class="fld"><label for="adm-code">Код семестру</label><input id="adm-code" type="text" maxlength="40"></div>
+                        <button class="btn" type="submit">Змінити код</button>
+                    </form>
+                </div>
             </div>
         </section>
     </div>
@@ -282,7 +345,7 @@
     <script src="config.js?v=39"></script>
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
-    <script src="portal.js?v=125"></script>
+    <script src="portal.js?v=126"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>
