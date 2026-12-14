@@ -747,3 +747,6 @@ html.themed .au-prev { background: var(--t-soft); color: var(--t-fg); border-col
 .fb-h{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
 .fb-list p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .fb-del{margin-top:8px}
+/* Поля кроків індивідуального завдання: без великих літер (σ не стає Σ, кН не стає КН) */
+.au-step label { text-transform: none; letter-spacing: normal; }
+.au-step .au-f { font-size: inherit; }
