@@ -525,7 +525,7 @@ body:has(#v-login) header h1 { font-size: clamp(28px, 4vw, 42px); margin-bottom:
 .tq-note { background: var(--paper); border-left: 4px solid var(--ink); padding: 10px 14px; margin: 0 0 16px; }
 .tq-q { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 8px; margin: 0 0 14px; }
 .tq-q legend { padding: 0 6px; font-weight: 600; color: var(--ink); line-height: 1.45; }
-.tq-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin: 4px 0; border-radius: var(--radius); cursor: pointer; font-weight: 400; }
+.tq-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; margin: 4px 0; border-radius: var(--radius); cursor: pointer; font-weight: 400; text-transform: none; letter-spacing: normal; font-size: inherit; }
 .tq-opt:hover { background: var(--paper); }
 .tq-opt input { margin-top: 4px; flex: none; width: 18px; height: 18px; accent-color: #000; }
 .tq-opt:has(input:checked) { background: var(--amber-soft); }
