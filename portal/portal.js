@@ -310,6 +310,7 @@
       if (r.blocked) { say(ERR.BLOCKED, true); show('v-login'); return; }
       if (!r.registered && !r.isOwner) { showRegister(); return; }
       showHome();
+      if (r.isExpert) say('Режим перевіряльника: перегляд як студента (будь-яка група) і як викладача. Імена студентів приховані, змінювати дані не можна.');
     }).catch(fail);
   }
 
