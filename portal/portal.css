@@ -734,3 +734,16 @@ html.themed .au-prev { background: var(--t-soft); color: var(--t-fg); border-col
 .au-u { font-weight: 600; color: #444; }
 .au-svg svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 .au-f select[data-k] { min-width: 160px; }
+
+/* гостьова книга */
+.fb-sum{margin:8px 0 14px;font-size:1.1rem}
+.fb-st span{color:#bbb}.fb-st span.on{color:#d9a400}
+.fb-stars{display:flex;gap:4px;margin:6px 0 10px}
+.fb-stars button{background:none;border:0;font-size:2rem;line-height:1;color:#bbb;cursor:pointer;padding:0 2px}
+.fb-stars button.on{color:#d9a400}
+#fb-text{width:100%;box-sizing:border-box;margin-bottom:10px;font:inherit}
+.fb-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.fb-list li{border:1px solid #ccc;border-radius:8px;padding:10px 12px}
+.fb-h{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+.fb-list p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.fb-del{margin-top:8px}

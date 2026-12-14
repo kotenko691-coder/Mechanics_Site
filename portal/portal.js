@@ -17,6 +17,8 @@
 
   var ERR = {
     AUTH: 'Сеанс завершився. Увійдіть знову.',
+    BAD_MARK: 'Оберіть оцінку від 1 до 5.',
+    BAD_ROW: 'Відгук не знайдено.',
     BAD_POINTS: 'Перевірте бали: потрібне число від -1000 до 1000 і назва завдання.',
     BAD_EMAIL: 'Перевірте пошту: вона має виглядати як name@gmail.com.',
     BAD_NAME: 'Напишіть прізвище та ім’я (не менше 3 символів).',
@@ -165,7 +167,7 @@
   });
 
   /* ---------- показ екранів і повідомлень ---------- */
-  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task', 'v-calc', 'v-test', 'v-my', 'v-grades'];
+  var VIEWS = ['v-login', 'v-register', 'v-home', 'v-lecture', 'v-admin', 'v-rating', 'v-tasks', 'v-task', 'v-calc', 'v-test', 'v-my', 'v-grades', 'v-fb'];
 
   var BG_THEME = { 'v-rating': 'city', 'v-tasks': 'gears', 'v-task': 'gears', 'v-admin': 'grid', 'v-calc': 'gears' };
 
@@ -179,6 +181,7 @@
     $('#nav-journal').hidden = !loggedIn || id === 'v-register' || !(me && me.journal);
     $('#nav-tasks').hidden = !loggedIn || id === 'v-register';
     $('#nav-calc').hidden = !loggedIn || id === 'v-register';
+    $('#nav-fb').hidden = !loggedIn || id === 'v-register';
     $('#nav-hall').hidden = !loggedIn || id === 'v-register';
     $('#nav-my').hidden = !loggedIn || id === 'v-register' || !(me && me.journal && !me.isOwner);
     curView = id;
@@ -1174,6 +1177,55 @@
     closeHall();
   });
   $('#tk-back').addEventListener('click', function () { showTasks(); });
+
+  /* ---------- гостьова книга ---------- */
+  var fbMark = 0;
+  function fbStars(n, cls) { var s = ''; for (var i = 1; i <= 5; i++) s += '<span class="' + (i <= n ? 'on' : '') + '">★</span>'; return '<span class="fb-st ' + (cls || '') + '" aria-label="' + n + ' з 5">' + s + '</span>'; }
+  function fbPick(n) {
+    fbMark = n;
+    Array.prototype.forEach.call($('#fb-stars').children, function (b, i) { b.className = i < n ? 'on' : ''; b.setAttribute('aria-checked', i + 1 === n ? 'true' : 'false'); });
+  }
+  function fbRender(r) {
+    $('#fb-sum').innerHTML = r.count ? '<b>' + String(r.avg).replace('.', ',') + '</b> з 5 ' + fbStars(Math.round(r.avg)) + ' <span class="muted">(оцінок: ' + r.count + ')</span>' : '<span class="muted">Оцінок поки немає.</span>';
+    if (r.mine) { fbPick(r.mine.mark); $('#fb-text').value = r.mine.text; }
+    var ul = $('#fb-list'); ul.innerHTML = '';
+    r.items.forEach(function (x) {
+      if (!x.text && !x.mark) return;
+      var li = document.createElement('li');
+      var d = new Date(x.time);
+      var head = document.createElement('div'); head.className = 'fb-h';
+      var nm = document.createElement('b'); nm.textContent = x.name + (x.group ? ', ' + x.group : '');
+      head.appendChild(nm);
+      var st = document.createElement('span'); st.innerHTML = fbStars(x.mark); head.appendChild(st);
+      var dt = document.createElement('span'); dt.className = 'muted'; dt.textContent = d.toLocaleDateString('uk-UA'); head.appendChild(dt);
+      li.appendChild(head);
+      if (x.text) { var p = document.createElement('p'); p.textContent = x.text; li.appendChild(p); }
+      if (r.owner && x.row) {
+        var del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-ghost fb-del'; del.textContent = 'Видалити';
+        del.addEventListener('click', function () { if (confirm('Видалити цей відгук?')) api('fb_del', { row: x.row }).then(fbRender).catch(fail); });
+        li.appendChild(del);
+      }
+      ul.appendChild(li);
+    });
+    $('#fb-empty').hidden = !!ul.children.length;
+  }
+  function showFb() {
+    var box = $('#fb-stars');
+    if (!box.children.length) {
+      for (var i = 1; i <= 5; i++) (function (n) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '★'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n + ' з 5');
+        b.addEventListener('click', function () { fbPick(n); }); box.appendChild(b);
+      })(i);
+    }
+    show('v-fb');
+    api('fb_list').then(fbRender).catch(fail);
+  }
+  $('#nav-fb').addEventListener('click', function (e) { e.preventDefault(); say(''); showFb(); });
+  $('#fb-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!fbMark) { say(ERR.BAD_MARK, true); return; }
+    api('fb_add', { mark: fbMark, text: $('#fb-text').value }).then(function (r) { fbRender(r); say('Дякуємо за відгук!'); }).catch(fail);
+  });
   $('#nav-tasks').addEventListener('click', function (e) { e.preventDefault(); say(''); showTasks(); });
 
   // Показ без входу: portal/?demo=task (перевірка коду локально, на сервер нічого не йде)

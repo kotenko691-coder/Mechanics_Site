@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="portal.css?v=62">
+    <link rel="stylesheet" href="portal.css?v=63">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
 </head>
@@ -23,6 +23,7 @@
         <a href="#" id="nav-tasks" hidden>Завдання</a>
         <a href="#" id="nav-journal" hidden>Журнал</a>
         <a href="#" id="nav-calc" hidden>Калькулятори</a>
+        <a href="#" id="nav-fb" hidden>Відгуки</a>
         <a href="#" id="nav-hall" hidden>3D-хол</a>
         <a href="#" id="nav-admin" hidden>Кабінет викладача</a>
         <a href="#" id="nav-logout" hidden>Вийти</a>
@@ -84,6 +85,24 @@
                         <ul id="lec-list" class="lec-list"></ul>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <!-- Гостьова книга -->
+        <section id="v-fb" hidden>
+            <div class="card">
+                <h2>Гостьова книга</h2>
+                <p class="muted">Оцініть сайт і напишіть, що вам подобається або що незручно. Відгук можна змінити в будь-який час.</p>
+                <div id="fb-sum" class="fb-sum"></div>
+                <form id="fb-form" autocomplete="off">
+                    <div class="fb-stars" id="fb-stars" role="radiogroup" aria-label="Оцінка від 1 до 5"></div>
+                    <label for="fb-text">Ваш відгук (необов’язково)</label>
+                    <textarea id="fb-text" maxlength="500" rows="3" placeholder="Наприклад: зручні тести після лекцій"></textarea>
+                    <button class="btn" type="submit">Надіслати</button>
+                </form>
+                <h3>Останні відгуки</h3>
+                <ul id="fb-list" class="fb-list"></ul>
+                <p id="fb-empty" class="muted" hidden>Відгуків поки немає. Будьте першими.</p>
             </div>
         </section>
 
@@ -412,7 +431,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=132"></script>
+    <script src="portal.js?v=133"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>
