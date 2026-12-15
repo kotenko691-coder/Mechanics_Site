@@ -760,3 +760,68 @@ html.themed .au-prev { background: var(--t-soft); color: var(--t-fg); border-col
 .pu-groups { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 14px; }
 .pu-groups label { display: inline-flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: normal; }
 #pu-text { width: 100%; min-height: 80px; }
+
+/* перевірка робіт: фільтри, рядки студентів, картки робіт */
+.ck-list { display: grid; gap: 8px; margin: 6px 0 14px; }
+.ck-row { display: grid; grid-template-columns: minmax(150px, 260px) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e3e3e3; border-left: 5px solid #bbb; border-radius: 6px; background: #fff; }
+.ck-row .ck-st b { display: block; }
+.ck-row .ck-st .muted { display: block; font-size: 13px; }
+.ck-ok { border-left-color: #1f6f3a; }
+.ck-ok .ck-st b { color: #1f6f3a; }
+.ck-wait { border-left-color: #c58a00; background: #fffaf0; }
+.ck-wait .ck-st b { color: #8a5a00; }
+.ck-miss { border-left-color: #b3261e; }
+.ck-miss .ck-st b { color: #b3261e; }
+.ck-none { border-left-color: #9aa3ad; }
+.ck-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ck-acts .btn { padding: 6px 10px; font-size: 14px; }
+.ck-oldrep { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 13px; color: var(--steel); text-decoration: underline dotted; cursor: pointer; }
+.ck-flag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 10px; background: #fdecea; color: #b3261e; font-size: 12px; font-weight: 700; vertical-align: middle; }
+.ck-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ck-card { display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; background: #fff; color: var(--ink); border: 1px solid #d6d6d6; border-left: 5px solid var(--ink); border-radius: 6px; padding: 10px 12px; }
+.ck-card:hover, .ck-card:focus-visible { background: var(--amber-soft); }
+.ck-card b { display: block; }
+.ck-card .muted { display: block; font-size: 13px; }
+.ck-tiles { margin-top: 4px; }
+.ck-old { margin: 14px 0; padding: 10px 12px; border: 1px solid #e3e3e3; border-radius: 6px; }
+.ck-old summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 640px) {
+  .ck-row { grid-template-columns: 1fr; }
+  .ck-acts { justify-content: flex-start; }
+}
+html.themed .ck-row, html.themed .ck-card { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-fg); }
+html.themed .ck-wait { background: var(--t-soft); }
+html.themed .ck-row .ck-st b, html.themed .ck-oldrep, html.themed .ck-flag { color: var(--t-fg); }
+html.themed .ck-flag { background: var(--t-soft); }
+html.themed .ck-old { border-color: var(--t-fg); }
+
+/* звіт про виконання практичної */
+.rp-view { position: fixed; inset: 0; z-index: 950; background: rgba(0, 0, 0, .45); overflow: auto; padding: 16px; }
+.rp-in { max-width: 920px; margin: 0 auto; background: #fff; color: #111; border-radius: 8px; padding: 14px 18px 22px; }
+.rp-bar { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: -16px; background: #fff; padding: 8px 0 10px; border-bottom: 1px solid #e3e3e3; z-index: 1; }
+.rp-body { line-height: 1.45; }
+.rp-body h2 { font-size: 22px; margin: 14px 0 8px; }
+.rp-body h3 { font-size: 17px; margin: 20px 0 8px; }
+.rp-body table { border-collapse: collapse; width: 100%; }
+.rp-body th, .rp-body td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; font-size: 14px; }
+.rp-head th { width: 170px; background: #f4f4f4; }
+.rp-steps thead th { background: #f4f4f4; }
+.rp-ok td:last-child { color: #1f6f3a; font-weight: 700; }
+.rp-bad td:last-child { color: #b3261e; font-weight: 700; }
+.rp-note { color: #555; font-size: 13px; }
+.rp-fig svg, .rp-fig img { max-width: 100%; height: auto; border: 1px solid #ddd; background: #fff; }
+body.rp-on { overflow: hidden; }
+body.rp-on #msg { z-index: 960; }
+body.rp-on .th-btn, body.rp-on .th-panel, body.rp-on .to-top { display: none; }
+html.themed .rp-in, html.themed .rp-bar { background: var(--t-bg); color: var(--t-fg); }
+html.themed .rp-head th, html.themed .rp-steps thead th { background: var(--t-soft); color: var(--t-fg); }
+html.themed .rp-body th, html.themed .rp-body td { border-color: var(--t-fg); }
+html.themed .rp-ok td:last-child, html.themed .rp-bad td:last-child, html.themed .rp-note { color: var(--t-fg); }
+@media print {
+  body.rp-on { overflow: visible; }
+  body.rp-on * { visibility: hidden; }
+  body.rp-on .rp-view, body.rp-on .rp-view * { visibility: visible; }
+  body.rp-on .rp-view { position: absolute; inset: 0 auto auto 0; width: 100%; background: none; padding: 0; overflow: visible; }
+  body.rp-on .rp-in { max-width: none; border-radius: 0; padding: 0; color: #000; background: #fff; }
+  body.rp-on .rp-bar { display: none; }
+}

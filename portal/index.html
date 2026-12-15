@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css?v=3">
-    <link rel="stylesheet" href="portal.css?v=66">
+    <link rel="stylesheet" href="portal.css?v=67">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
     <link rel="manifest" href="../manifest.webmanifest">
@@ -253,13 +253,37 @@
                     <button type="button" data-at="settings">Код семестру</button>
                 </div>
 
-                <!-- Перевірка зданих робіт -->
+                <!-- Перевірка робіт: практичні з автоперевіркою, тести, звіти, повторне проходження -->
                 <div class="adm-pane" data-pane="check" hidden>
+                    <p class="muted">Тут видно, хто пройшов практичні й тести на сайті, з якою оцінкою, і звіт до кожної практичної. Оберіть групу, потім роботу або одного студента.</p>
                     <div class="adm-bar">
-                        <div class="fld fld-s"><label for="jr-wgroup">Група</label><select id="jr-wgroup"></select></div>
-                        <p class="muted adm-note">Фото й файли з практичних і зошитів. Впишіть оцінку й натисніть Enter: робота зникне зі списку, а оцінку студент побачить у «Мої справи».</p>
+                        <div class="fld fld-s"><label for="ck-group">Група</label><select id="ck-group"></select></div>
+                        <div class="fld"><label for="ck-work">Робота</label><select id="ck-work"></select></div>
+                        <div class="fld"><label for="ck-stud">Студент</label><select id="ck-stud"></select></div>
                     </div>
-                    <div id="jr-works" class="jr-works"></div>
+                    <div id="ck-sum" class="jr-sum"></div>
+                    <div id="ck-tiles" class="my-sum ck-tiles" hidden></div>
+                    <div id="ck-list" class="ck-list"></div>
+                    <details id="ck-old" class="ck-old" hidden>
+                        <summary>Раніше здані файли, які ще не перевірено (<span id="ck-old-n">0</span>)</summary>
+                        <div class="adm-bar">
+                            <div class="fld fld-s"><label for="jr-wgroup">Група</label><select id="jr-wgroup"></select></div>
+                            <p class="muted adm-note">Фото й файли, які студенти встигли здати до того, як здачу файлів прибрали. Впишіть оцінку й натисніть Enter.</p>
+                        </div>
+                        <div id="jr-works" class="jr-works"></div>
+                    </details>
+                </div>
+
+                <!-- Звіт про одну спробу практичної -->
+                <div id="rp-view" class="rp-view" hidden role="dialog" aria-modal="true" aria-labelledby="rp-title">
+                    <div class="rp-in">
+                        <div class="rp-bar">
+                            <button type="button" id="rp-close" class="btn btn-ghost">← Назад</button>
+                            <button type="button" id="rp-save" class="btn">Завантажити файл звіту</button>
+                            <button type="button" id="rp-print" class="btn btn-ghost">Друк або PDF</button>
+                        </div>
+                        <div id="rp-body" class="rp-body"></div>
+                    </div>
                 </div>
 
                 <!-- Оцінки всій групі одразу -->
@@ -458,7 +482,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=137"></script>
+    <script src="portal.js?v=138"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>
