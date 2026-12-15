@@ -819,3 +819,20 @@ html.themed .hero .btn-app:hover { background: #fff; color: #000; }
   .btn-app { margin-left: 0; margin-top: 12px !important; }
   .hero .btn-main { display: flex; justify-content: center; width: 100%; }
 }
+
+/* ТЕЛЕФОН: меню в один рядок, гортається вбік, не закриває заголовок */
+@media (max-width: 640px) {
+  nav {
+    flex-wrap: nowrap; justify-content: flex-start; gap: 0;
+    overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; overscroll-behavior-x: contain;
+    padding: 0 6px;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { flex: none; white-space: nowrap; padding: 15px 10px 13px; font-size: 11px; letter-spacing: .1em; }
+  nav a:last-child { margin-right: 24px; }
+  nav.solid { background: #fff; }
+  header { padding-top: 72px; }
+}
