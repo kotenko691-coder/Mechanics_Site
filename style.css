@@ -806,3 +806,16 @@ nav.solid a:hover, nav.solid a.active { color: #000 !important; border-bottom-co
 
 /* посилання у футері */
 footer a { color: inherit; text-decoration: underline; }
+
+/* кнопка «Встановити застосунок» на головній */
+.btn-app { display: inline-flex; align-items: center; gap: 10px; margin-left: 10px; vertical-align: middle; }
+.btn-app img { width: 26px; height: 26px; border-radius: 6px; flex: none; }
+.hero .btn-app { background: transparent; color: #fff; border-color: #fff; }
+.hero .btn-app:hover { background: #fff; color: #000; }
+html.themed .hero .btn-app { background: transparent; color: #fff; border-color: #fff; }
+html.themed .hero .btn-app:hover { background: #fff; color: #000; }
+.hero .app-note { font-size: 14px; color: #9a9a9a; margin-top: 12px; }
+@media (max-width: 640px) {
+  .btn-app { margin-left: 0; margin-top: 12px !important; }
+  .hero .btn-main { display: flex; justify-content: center; width: 100%; }
+}

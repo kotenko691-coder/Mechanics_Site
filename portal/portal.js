@@ -38,7 +38,12 @@
     BAD_GRADE: 'Впишіть оцінку.',
     OWNER_PREVIEW: 'У режимі викладача це недоступно: здає лише студент.',
     NOT_FOUND: 'Запис не знайдено. Оновіть сторінку.',
-    NOT_OPEN: 'Цей матеріал ще не відкрито. Викладач відкриє його пізніше.'
+    NOT_OPEN: 'Цей матеріал ще не відкрито. Викладач відкриє його пізніше.',
+    PUSH_OFF: 'Сповіщення поки не налаштовані. Спробуйте пізніше.',
+    BAD_TEXT: 'Напишіть текст оголошення.',
+    BAD_TOKEN: 'Не вдалося увімкнути сповіщення на цьому пристрої. Спробуйте ще раз.',
+    PUSH_NO_TOKEN: 'Не вдалося увімкнути сповіщення на цьому пристрої. Спробуйте ще раз.',
+    PUSH_NO: 'Цей браузер не вміє показувати сповіщення.'
   };
 
   function esc(s) {
@@ -53,7 +58,7 @@
     lecture: 'Відкриваємо лекцію…', done: 'Зберігаємо…', admin: 'Завантажуємо список студентів…',
     admin_status: 'Зберігаємо…', admin_code: 'Зберігаємо…', admin_points: 'Зберігаємо…', rating: 'Рахуємо рейтинг…',
     test_open: 'Відкриваємо тест…', test_submit: 'Перевіряємо відповіді…', my_grades: 'Збираємо ваші справи…',
-    work_submit: 'Надсилаємо роботу…', auto_open: 'Готуємо ваше завдання…', auto_step: 'Перевіряємо крок…', auto_reset: 'Готуємо нові числа…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…'
+    work_submit: 'Надсилаємо роботу…', auto_open: 'Готуємо ваше завдання…', auto_step: 'Перевіряємо крок…', auto_reset: 'Готуємо нові числа…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…', push_sub: 'Вмикаємо сповіщення…'
   };
   var pending = 0, loaderTimer = null;
 
@@ -272,6 +277,7 @@
   }
 
   function logout(message) {
+    pushForget();
     token = '';
     me = null; items = []; lecCache = {}; myData = null; jr = null; cacheClear();
     try { sessionStorage.removeItem('portalToken'); } catch (e) { /* ігноруємо */ }
@@ -459,6 +465,7 @@
   function renderHome() {
     prepItems(items);
     homeTodo();
+    pushBox();
     if (jOn() && !me.isOwner && !myData && !myLoading) {
       myLoading = true;
       loadMy(true).then(function () { myLoading = false; homeTodo(); }, function () { myLoading = false; });
@@ -1319,7 +1326,7 @@
     if (t) return t;
     try { t = localStorage.getItem('admTab') || ''; } catch (err) {}
     var ok = $('#adm-tabs').querySelector('button[data-at="' + t + '"]');
-    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn())) t = jOn() ? 'check' : 'students';
+    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn()) || (ok.getAttribute('data-p') && !pOn())) t = jOn() ? 'check' : 'students';
     return t;
   }
   function setAdmTab(t) {
@@ -1327,6 +1334,7 @@
     Array.prototype.forEach.call(btns, function (b) {
       if (b.getAttribute('data-j')) b.hidden = !jOn();
       if (b.getAttribute('data-o')) b.hidden = !oOn();
+      if (b.getAttribute('data-p')) b.hidden = !pOn();
       b.className = b.getAttribute('data-at') === t ? 'on' : '';
       b.setAttribute('aria-selected', b.getAttribute('data-at') === t ? 'true' : 'false');
     });
@@ -1337,6 +1345,7 @@
     try { localStorage.setItem('admTab', t); } catch (err) {}
     if (t === 'grade' && jr) jrGrid();
     if (t === 'journal' && jr) renderJournalView();
+    if (t === 'push') loadPushInfo();
     if (t === 'open') {
       me.groups.forEach(function (g) { if (!Object.keys(opDirty).some(function (k) { return k.indexOf(g + '|') === 0; })) { delete grpAll[g]; delete jrItems[g]; } });
       renderOpen();
@@ -2877,6 +2886,145 @@
   $('#nav-home').addEventListener('click', function (e) { e.preventDefault(); loadLectures(); });
   $('#nav-admin').addEventListener('click', function (e) { e.preventDefault(); showAdmin(); });
   $('#nav-logout').addEventListener('click', function (e) { e.preventDefault(); logout(''); });
+
+  /* ---------- сповіщення на телефон ----------
+     Показуємо, лише коли сервер каже me.push (викладач уже налаштував ключ). */
+  function pOn() { return !!(me && me.push); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) {} }
+  var pushChecked = false;
+
+  function pushBox() {
+    var el = $('#push-box');
+    if (!el || !me) return;
+    var P = window.MechPush;
+    if (!pOn() || !P || me.isExpert || (!me.isOwner && !me.student)) { el.hidden = true; return; }
+    var st = P.state();
+    var what = me.isOwner ? 'коли студент здасть роботу' : 'про нові лекції, практичні та оцінки';
+    if (st === 'ok' && Notification.permission === 'granted' && lsGet('pushOn') === '1') {
+      el.className = 'push-box pb-on';
+      el.innerHTML = 'Сповіщення увімкнено · <button type="button" class="pb-link" data-pb="off">Вимкнути</button>';
+      el.hidden = false;
+      pushRefresh();
+      return;
+    }
+    var later = +(lsGet('pushLater') || 0);
+    if (st === 'no' || (later && Date.now() - later < 14 * 864e5)) { el.hidden = true; return; }
+    var btns;
+    el.className = 'push-box';
+    if (st === 'ios-install') {
+      btns = '<button type="button" class="btn" data-pb="install">Як встановити</button>';
+      el.innerHTML = '<p>Щоб отримувати сповіщення ' + what + ' на iPhone, спершу встановіть сайт як застосунок.</p>';
+    } else if (st === 'denied') {
+      btns = '';
+      el.innerHTML = '<p>Сповіщення для цього сайту заборонені в налаштуваннях браузера. Дозвольте їх там і оновіть сторінку.</p>';
+    } else {
+      btns = '<button type="button" class="btn" data-pb="on">Увімкнути сповіщення</button>';
+      el.innerHTML = '<p>Увімкніть сповіщення, і телефон підкаже ' + what + '.</p>';
+    }
+    el.innerHTML += '<div class="pb-row">' + btns + '<button type="button" class="btn btn-ghost" data-pb="later">' + (btns ? 'Не зараз' : 'Зрозуміло') + '</button></div>';
+    el.hidden = false;
+  }
+
+  // Раз за відкриття сторінки: якщо адреса пристрою змінилася або давно не оновлювали, тихо повідомляємо сервер
+  function pushRefresh() {
+    if (pushChecked || !token) return;
+    pushChecked = true;
+    window.MechPush.getToken(false).then(function (tok) {
+      if (tok === lsGet('pushTok') && Date.now() - (+(lsGet('pushSent') || 0)) < 7 * 864e5) return;
+      return api('push_sub', { pushToken: tok, device: window.MechPush.device() }, true).then(function () {
+        lsSet('pushTok', tok); lsSet('pushSent', Date.now());
+      });
+    }).catch(function () {});
+  }
+
+  function pushEnable(btn) {
+    var P = window.MechPush;
+    if (btn) btn.disabled = true;
+    P.getToken(true).then(function (tok) {
+      return api('push_sub', { pushToken: tok, device: P.device() }).then(function () {
+        lsSet('pushTok', tok); lsSet('pushSent', Date.now()); lsSet('pushOn', '1'); lsSet('pushLater', null);
+        pushChecked = true;
+        pushBox();
+        if (window.MechApp) window.MechApp.toast('Сповіщення увімкнено');
+      });
+    }).catch(function (err) {
+      var m = err && err.message;
+      if (btn) btn.disabled = false;
+      if (m === 'PUSH_LATER') return;
+      if (m === 'PUSH_DENIED') { pushBox(); return; }
+      if (m === 'AUTH') { fail(err); return; }
+      say(ERR[m] || ERR.PUSH_NO_TOKEN, true);
+    });
+  }
+
+  function pushDisable() {
+    var tok = lsGet('pushTok');
+    lsSet('pushOn', null); lsSet('pushTok', null); lsSet('pushSent', null);
+    lsSet('pushLater', Date.now());
+    pushBox();
+    (tok ? api('push_unsub', { pushToken: tok }, true) : Promise.resolve()).catch(function () {}).then(function () {
+      if (window.MechPush) window.MechPush.dropToken();
+    });
+    if (window.MechApp) window.MechApp.toast('Сповіщення вимкнено');
+  }
+
+  // Під час виходу: цей пристрій більше не отримує сповіщень для цього облікового запису
+  function pushForget() {
+    var tok = lsGet('pushTok');
+    if (!tok || !token) return;
+    lsSet('pushOn', null); lsSet('pushTok', null); lsSet('pushSent', null);
+    pushChecked = false;
+    api('push_unsub', { pushToken: tok }, true).catch(function () {}).then(function () {
+      if (window.MechPush) window.MechPush.dropToken();
+    });
+  }
+
+  $('#push-box').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-pb]');
+    if (!b) return;
+    var a = b.getAttribute('data-pb');
+    if (a === 'on') pushEnable(b);
+    else if (a === 'off') pushDisable();
+    else if (a === 'install' && window.MechApp) window.MechApp.install();
+    else if (a === 'later') { lsSet('pushLater', Date.now()); pushBox(); }
+  });
+  // app.js підвантажується трохи пізніше за цей файл
+  document.addEventListener('DOMContentLoaded', function () { if (me && !$('#v-home').hidden) pushBox(); });
+
+  /* вкладка викладача «Сповіщення» */
+  function loadPushInfo() {
+    $('#pu-info').textContent = '';
+    $('#pu-send').disabled = !!(me && me.isExpert);
+    api('admin_push_info', null, true).then(function (r) {
+      var subs = r.subs || {}, total = r.total || {};
+      $('#pu-groups').innerHTML = (r.groups || me.groups || []).map(function (g) {
+        return '<label><input type="checkbox" value="' + esc(g) + '"> ' + esc(g) +
+          ' <span class="muted">(увімкнули ' + (subs[g] || 0) + ' з ' + (total[g] || 0) + ')</span></label>';
+      }).join('');
+      $('#pu-me').textContent = r.teacherDevices
+        ? 'Ваших пристроїв зі сповіщеннями про здані роботи: ' + r.teacherDevices + '.'
+        : 'Щоб отримувати сповіщення про здані роботи, увімкніть їх на своєму телефоні на головній сторінці кабінету.';
+    }).catch(function (err) { if (err && err.message === 'AUTH') fail(err); else $('#pu-info').textContent = ERR[err.message] || ('Помилка: ' + err.message); });
+  }
+
+  $('#pu-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var groups = [].map.call(document.querySelectorAll('#pu-groups input:checked'), function (i) { return i.value; });
+    var text = ($('#pu-text').value || '').trim();
+    var info = $('#pu-info');
+    if (!groups.length) { info.textContent = 'Оберіть хоча б одну групу.'; return; }
+    if (text.length < 2) { info.textContent = ERR.BAD_TEXT; return; }
+    $('#pu-send').disabled = true;
+    info.textContent = 'Надсилаємо…';
+    api('admin_push', { groups: groups, text: text }, true).then(function (r) {
+      info.textContent = r.people ? 'Надіслано ' + r.people + ' студентам.' : 'Ніхто з вибраних груп ще не увімкнув сповіщення.';
+      if (r.people) $('#pu-text').value = '';
+    }).catch(function (err) {
+      if (err && err.message === 'AUTH') { fail(err); return; }
+      info.textContent = ERR[err.message] || ('Помилка: ' + err.message);
+    }).then(function () { $('#pu-send').disabled = !!(me && me.isExpert); });
+  });
 
   /* ---------- запуск ---------- */
   if (/[?&]demo=loader/.test(location.search)) {

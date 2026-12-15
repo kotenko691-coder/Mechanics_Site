@@ -750,3 +750,13 @@ html.themed .au-prev { background: var(--t-soft); color: var(--t-fg); border-col
 /* Поля кроків індивідуального завдання: без великих літер (σ не стає Σ, кН не стає КН) */
 .au-step label { text-transform: none; letter-spacing: normal; }
 .au-step .au-f { font-size: inherit; }
+
+/* Сповіщення: блок на головній і вкладка викладача */
+.push-box { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--ink); border-radius: var(--radius); background: var(--sheet); color: var(--ink); }
+.push-box p { margin: 0 0 8px; }
+.push-box .pb-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.push-box.pb-on { border: 0; background: transparent; padding: 0 2px; font-size: 14px; opacity: .75; }
+.push-box .pb-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.pu-groups { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 14px; }
+.pu-groups label { display: inline-flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: normal; }
+#pu-text { width: 100%; min-height: 80px; }
