@@ -341,7 +341,11 @@
 
   /* ---------- головна: вежа й список лекцій ---------- */
   function tower(done, total) {
-    var n = Math.max(total, 1);
+    /* поверхів не більше 12, щоб будинок було видно навіть при великій кількості матеріалів */
+    var n = Math.max(Math.min(total, 12), 1);
+    var shown = total > n ? Math.floor(done * n / total) : done;
+    if (done > 0 && shown === 0) shown = 1;
+    if (done < total && shown >= n) shown = n - 1;
     var fh = Math.min(30, Math.floor(230 / n));
     var w = 120, base = 250, top = base - n * fh;
     var vy = Math.min(0, top - 48);
@@ -349,7 +353,7 @@
     s += '<line x1="8" y1="' + base + '" x2="162" y2="' + base + '" stroke-width="1.5"/>';
     for (var i = 0; i < n; i++) {
       var y = base - (i + 1) * fh;
-      var ok = i < done;
+      var ok = i < shown;
       if (ok) {
         s += '<rect class="floor-done" style="animation-delay:' + (i * 90) + 'ms" x="25" y="' + y + '" width="' + w + '" height="' + (fh - 3) + '" fill="#000" stroke="none"/>' +
              '<line x1="40" y1="' + (y + (fh - 3) / 2) + '" x2="130" y2="' + (y + (fh - 3) / 2) + '" stroke="#fff" stroke-width="1" stroke-dasharray="8 6"/>';
