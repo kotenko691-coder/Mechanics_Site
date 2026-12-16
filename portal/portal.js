@@ -40,6 +40,8 @@
     NOT_FOUND: 'Запис не знайдено. Оновіть сторінку.',
     NOT_STARTED: 'Студент ще не відкривав цю роботу, тож дозволяти нічого не треба.',
     UPLOADS_OFF: 'Здачу файлів прибрано. Практичну розв’язуйте прямо на сторінці роботи.',
+    CLASS_OFF: 'Служба Google Класу на сервері ще не ввімкнена.',
+    BAD_COURSE: 'Такого класу немає серед ваших активних класів у Google Класі. Оновіть сторінку.',
     NOT_OPEN: 'Цей матеріал ще не відкрито. Викладач відкриє його пізніше.',
     PUSH_OFF: 'Сповіщення поки не налаштовані. Спробуйте пізніше.',
     BAD_TEXT: 'Напишіть текст оголошення.',
@@ -301,6 +303,7 @@
       showHomeShell();
       renderHome();
       show('v-home');
+      deepGo(false);
       api('me', null, true).then(function (r) {
         me = r;
         if (r.blocked) { say(ERR.BLOCKED, true); cacheClear(); show('v-login'); return; }
@@ -381,7 +384,7 @@
     showHomeShell();
     if (early) {
       var e = early; early = null;
-      e.then(function (r) { items = r.items; cacheSave(); renderHome(); show('v-home'); prefetchAll(); })
+      e.then(function (r) { items = r.items; cacheSave(); renderHome(); show('v-home'); prefetchAll(); deepGo(true); })
         .catch(function () { loadLectures(); });
       return;
     }
@@ -412,6 +415,7 @@
       renderHome();
       show('v-home');
       prefetchAll();
+      deepGo(true);
     }).catch(fail);
   }
 
@@ -421,7 +425,22 @@
       cacheSave();
       if (!$('#v-home').hidden) renderHome();
       prefetchAll();
+      deepGo(true);
     }).catch(function (err) { if (err && err.message === 'AUTH') fail(err); });
+  }
+
+  /* посилання з Google Класу: portal/?w=ID одразу відкриває роботу */
+  var deepW = (/[?&]w=([A-Za-z0-9_-]{10,100})/.exec(location.search) || [])[1] || '';
+  function deepGo(final) {
+    if (!deepW || !me) return;
+    var it = null;
+    items.forEach(function (x) { if (x.id === deepW) it = x; });
+    if (!it && !final) return;
+    var id = deepW; deepW = '';
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    if (it) { openLecture(it); return; }
+    if (!me.isOwner) say('Ця робота для вашої групи ще не відкрита або її вже прибрали. Знайдіть її у списку, коли викладач відкриє.', true);
+    else if (id) say('Ця робота не з вибраної групи. Перемкніть групу вгорі й знайдіть її у списку.', true);
   }
 
   var SEC_NAME = {
@@ -1332,7 +1351,7 @@
     if (t) return t;
     try { t = localStorage.getItem('admTab') || ''; } catch (err) {}
     var ok = $('#adm-tabs').querySelector('button[data-at="' + t + '"]');
-    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn()) || (ok.getAttribute('data-p') && !pOn())) t = jOn() ? 'check' : 'students';
+    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn()) || (ok.getAttribute('data-p') && !pOn()) || (ok.getAttribute('data-g') && !gOn())) t = jOn() ? 'check' : 'students';
     return t;
   }
   function setAdmTab(t) {
@@ -1341,6 +1360,7 @@
       if (b.getAttribute('data-j')) b.hidden = !jOn();
       if (b.getAttribute('data-o')) b.hidden = !oOn();
       if (b.getAttribute('data-p')) b.hidden = !pOn();
+      if (b.getAttribute('data-g')) b.hidden = !gOn();
       b.className = b.getAttribute('data-at') === t ? 'on' : '';
       b.setAttribute('aria-selected', b.getAttribute('data-at') === t ? 'true' : 'false');
     });
@@ -1353,6 +1373,7 @@
     if (t === 'check' && jr) renderCheck();
     if (t === 'journal' && jr) renderJournalView();
     if (t === 'push') loadPushInfo();
+    if (t === 'gclass') loadGclass();
     if (t === 'open') {
       me.groups.forEach(function (g) { if (!Object.keys(opDirty).some(function (k) { return k.indexOf(g + '|') === 0; })) { delete grpAll[g]; delete jrItems[g]; } });
       renderOpen();
@@ -3056,7 +3077,7 @@
     });
     var gs = Object.keys(by);
     if (!gs.length) { $('#op-info').textContent = 'Змін немає.'; return; }
-    var total = 0;
+    var total = 0, gcN = 0, gcE = '';
     gs.reduce(function (p, g) {
       return p.then(function () {
         return api('admin_open', { group: g, list: by[g] }).then(function (r) {
@@ -3066,12 +3087,15 @@
           if (viewGroup === g && items && items.length) { items.forEach(function (x) { if (om.hasOwnProperty(x.id) || x.open) x.open = om[x.id] || ''; }); cacheSave(); if (curView === 'v-home') renderHome(); }
           by[g].forEach(function (x) { delete opDirty[g + '|' + x.id]; });
           total += by[g].length;
+          gcN += (r && r.gclass) || 0;
+          if (r && r.gclassErr) gcE = r.gclassErr;
         });
       });
     }, Promise.resolve()).then(function () {
       renderOpen();
-      $('#op-info').textContent = 'Збережено: ' + total + '. Студенти бачать матеріали за новими датами.';
-      say('Дати відкриття збережено: ' + total + '.');
+      var gcT = gcN ? ' У Google Клас додано завдань: ' + gcN + '.' : (gcE ? ' Google Клас не прийняв завдання, подробиці у вкладці «Google Клас».' : '');
+      $('#op-info').textContent = 'Збережено: ' + total + '. Студенти бачать матеріали за новими датами.' + gcT;
+      say('Дати відкриття збережено: ' + total + '.' + gcT);
     }).catch(function (err) { renderOpen(); fail(err); });
   });
 
@@ -3093,6 +3117,74 @@
   $('#nav-home').addEventListener('click', function (e) { e.preventDefault(); loadLectures(); });
   $('#nav-admin').addEventListener('click', function (e) { e.preventDefault(); showAdmin(); });
   $('#nav-logout').addEventListener('click', function (e) { e.preventDefault(); logout(''); });
+
+  /* ---------- Google Клас ----------
+     Вкладка видна, коли сервер каже me.gclass (служба Класу ввімкнена). */
+  function gOn() { return !!(me && me.gclass); }
+  var gc = null;
+  function loadGclass() {
+    if (!gOn()) return;
+    $('#gc-state').className = 'gc-state muted';
+    $('#gc-state').textContent = 'Завантажую ваші класи з Google Класу…';
+    api('admin_class', null, true).then(function (r) { gc = r; renderGclass(); })
+      .catch(function (err) { $('#gc-state').textContent = 'Не вдалося отримати дані. Спробуйте ще раз.'; fail(err); });
+  }
+  function gcWhen(v) {
+    var d = new Date(v);
+    if (!v || isNaN(d)) return '';
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return fmtDate(v) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderGclass() {
+    var r = gc, st = $('#gc-state'), view = !!me.isExpert;
+    if (!r) return;
+    $('#gc-wrap').hidden = $('#gc-savebar').hidden = !r.ready;
+    if (view) $('#gc-savebar').hidden = true;
+    if (!r.on || !r.ready) {
+      st.className = 'gc-state gc-warn';
+      st.textContent = !r.on ? 'Служба Google Класу на сервері ще не ввімкнена.'
+        : 'Сайт ще не має дозволу на ваш Google Клас. Дозвіл дається один раз у редакторі скрипта: функція classSetup.';
+    } else {
+      var parts = ['Підключено. Відкриті вами вручну роботи йдуть у Клас одразу, а відкриті за датою сайт публікує щогодини з 7:00 до 22:00.'];
+      if (!r.trigger) parts.push('Щогодинна перевірка ще не налаштована: один раз виконайте classSetup у редакторі скрипта.');
+      if (r.err && r.err.msg) parts.push('Остання помилка ' + gcWhen(r.err.at) + (r.err.group ? ', ' + r.err.group : '') + (r.err.title ? ', «' + r.err.title + '»' : '') + ': ' + r.err.msg + '. Сайт спробує ще раз.');
+      st.className = 'gc-state' + (r.trigger && !(r.err && r.err.msg) ? '' : ' gc-warn');
+      st.textContent = parts.join(' ');
+    }
+    var opts = function (sel) {
+      return '<option value="">Не публікувати</option>' + (r.courses || []).map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name + (c.section ? ' · ' + c.section : '')) + '</option>';
+      }).join('');
+    };
+    $('#gc-body').innerHTML = (r.groups || []).map(function (g) {
+      var m = (r.map || {})[g], sel = m ? m.id : '';
+      return '<tr data-g="' + esc(g) + '"' + (m && m.guess ? ' class="gc-guess"' : '') + '><td>' + esc(g) + '</td><td><select aria-label="Клас для групи ' + esc(g) + '"' + (view ? ' disabled' : '') + '>' + opts(sel) + '</select>' +
+        (m && m.guess ? '<span class="gc-hint">Знайдено за назвою. Натисніть «Зберегти», щоб підключити.</span>' : '') + '</td></tr>';
+    }).join('');
+    var anyGuess = (r.groups || []).some(function (g) { var m = (r.map || {})[g]; return m && m.guess; });
+    $('#gc-info').textContent = anyGuess ? 'Є не збережені зміни.' : '';
+    var log = r.log || [];
+    $('#gc-log-h').hidden = !log.length;
+    $('#gc-log').innerHTML = log.map(function (x) {
+      return '<li><span class="gc-when">' + esc(gcWhen(x.at)) + '</span>' + esc(x.group) + ': ' + esc(x.title) +
+        (/^https:\/\/classroom\.google\.com\//.test(x.link) ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener">у Класі</a>' : '') + '</li>';
+    }).join('');
+  }
+  $('#gc-body').addEventListener('change', function (e) {
+    var tr = e.target.closest('tr');
+    if (tr) tr.classList.remove('gc-guess');
+    $('#gc-info').textContent = 'Є не збережені зміни.';
+  });
+  $('#gc-save').addEventListener('click', function () {
+    var list = Array.prototype.map.call($('#gc-body').querySelectorAll('tr[data-g]'), function (tr) {
+      return { group: tr.getAttribute('data-g'), id: tr.querySelector('select').value };
+    });
+    api('admin_class_set', { list: list }).then(function (r) {
+      gc = r; renderGclass();
+      $('#gc-info').textContent = 'Збережено. Нові відкриті роботи підуть у вибрані класи.';
+      say('Класи для груп збережено.');
+    }).catch(fail);
+  });
 
   /* ---------- сповіщення на телефон ----------
      Показуємо, лише коли сервер каже me.push (викладач уже налаштував ключ). */
