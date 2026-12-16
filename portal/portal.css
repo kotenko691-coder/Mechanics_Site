@@ -699,10 +699,13 @@ html.themed .op-d { background: var(--t-bg); color: var(--t-fg); border-color: v
 .gc-log { list-style: none; margin: 0; padding: 0; }
 .gc-log li { padding: 6px 0; border-bottom: 1px solid #eee; }
 .gc-log .gc-when { color: #6b6b6b; font-size: 0.85rem; margin-right: 8px; }
+.gc-log .gc-topic { display: inline-block; font-size: 0.8rem; color: #33507a; background: #eef3fa; border-radius: 10px; padding: 1px 8px; margin-left: 6px; }
+.gc-grades { margin: 14px 0 0; }
 html.themed .gc-state.gc-warn, html.themed .gc-hint, html.themed .gc-log .gc-when { color: var(--t-fg); }
 html.themed .gc-table tr.gc-guess td { background: var(--t-soft); }
 html.themed .gc-table select { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-fg); }
 html.themed .gc-log li { border-color: var(--t-fg); }
+html.themed .gc-log .gc-topic { color: var(--t-fg); background: var(--t-soft); }
 /* мій журнал (студент) */
 .my-sum > button { flex: 1 1 120px; text-align: left; font: inherit; cursor: pointer; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; }
 .my-sum > button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

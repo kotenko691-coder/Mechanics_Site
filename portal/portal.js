@@ -3145,8 +3145,10 @@
       st.textContent = !r.on ? 'Служба Google Класу на сервері ще не ввімкнена.'
         : 'Сайт ще не має дозволу на ваш Google Клас. Дозвіл дається один раз у редакторі скрипта: функція classSetup.';
     } else {
-      var parts = ['Підключено. Відкриті вами вручну роботи йдуть у Клас одразу, а відкриті за датою сайт публікує щогодини з 7:00 до 22:00.'];
-      if (!r.trigger) parts.push('Щогодинна перевірка ще не налаштована: один раз виконайте classSetup у редакторі скрипта.');
+      var every = r.often ? 'кожні 15 хвилин' : 'щогодини';
+      var parts = ['Підключено. Відкриті вами вручну роботи йдуть у Клас одразу, а відкриті за датою сайт публікує ' + every + ' з 7:00 до 22:00.'];
+      if (r.often) parts.push('Оцінки за практичні й тести сайт передає в Клас ' + every + ' і повертає роботу студенту.');
+      if (!r.trigger) parts.push('Перевірка за розкладом ще не налаштована: один раз виконайте classSetup у редакторі скрипта.');
       if (r.err && r.err.msg) parts.push('Остання помилка ' + gcWhen(r.err.at) + (r.err.group ? ', ' + r.err.group : '') + (r.err.title ? ', «' + r.err.title + '»' : '') + ': ' + r.err.msg + '. Сайт спробує ще раз.');
       st.className = 'gc-state' + (r.trigger && !(r.err && r.err.msg) ? '' : ' gc-warn');
       st.textContent = parts.join(' ');
@@ -3163,10 +3165,17 @@
     }).join('');
     var anyGuess = (r.groups || []).some(function (g) { var m = (r.map || {})[g]; return m && m.guess; });
     $('#gc-info').textContent = anyGuess ? 'Є не збережені зміни.' : '';
+    var gr = r.grades || {}, gl = [];
+    if (gr.sent) gl.push('Оцінок передано в Клас: ' + gr.sent + '.');
+    if (gr.missing) gl.push('Не знайдено в класі студентів: ' + gr.missing + ' (у Класі інша пошта або студент ще не приєднався; сайт пробує знову раз на добу).');
+    if (gr.failed) gl.push('Не вдалося передати: ' + gr.failed + ', сайт спробує ще раз.');
+    $('#gc-grades').textContent = gl.join(' ');
+    $('#gc-grades').hidden = !gl.length;
     var log = r.log || [];
     $('#gc-log-h').hidden = !log.length;
     $('#gc-log').innerHTML = log.map(function (x) {
       return '<li><span class="gc-when">' + esc(gcWhen(x.at)) + '</span>' + esc(x.group) + ': ' + esc(x.title) +
+        (x.topic ? ' <span class="gc-topic">' + esc(x.topic) + '</span>' : '') +
         (/^https:\/\/classroom\.google\.com\//.test(x.link) ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener">у Класі</a>' : '') + '</li>';
     }).join('');
   }

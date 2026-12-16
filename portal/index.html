@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css?v=3">
-    <link rel="stylesheet" href="portal.css?v=68">
+    <link rel="stylesheet" href="portal.css?v=69">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
     <link rel="manifest" href="../manifest.webmanifest">
@@ -455,7 +455,7 @@
 
                 <!-- Google Клас -->
                 <div class="adm-pane" data-pane="gclass" hidden>
-                    <p class="adm-note">Коли практична або тест відкривається на сайті, у вибраному класі Google Класу з’являється завдання з назвою роботи й посиланням на неї. Кожна робота йде в Клас один раз. Лекції, зошити й «Додатково» в Клас не йдуть, оцінки лишаються на сайті. Те, що вже було відкрито до підключення класу, у Клас не піде.</p>
+                    <p class="adm-note">Коли практична або тест відкривається на сайті, у вибраному класі Google Класу з’являється завдання з назвою роботи й посиланням на неї. Кожна робота йде в Клас один раз і лягає в тему своєї лекції (теми сайт створює сам). Коли студент виконає практичну чи тест на сайті, оцінка з’явиться і в Класі: практична з 5 балів, тест за кількістю правильних відповідей. Студент має входити на сайт і в Клас тією самою поштою Google. Лекції, зошити й «Додатково» в Клас не йдуть. Те, що вже було відкрито до підключення класу, у Клас не піде.</p>
                     <p id="gc-state" class="gc-state"></p>
                     <div class="table-wrap" id="gc-wrap" hidden>
                         <table class="adm-table gc-table">
@@ -467,6 +467,7 @@
                         <button id="gc-save" class="btn" type="button">Зберегти</button>
                         <span id="gc-info" class="muted" aria-live="polite"></span>
                     </div>
+                    <p id="gc-grades" class="gc-grades" hidden></p>
                     <h3 class="gc-h" id="gc-log-h" hidden>Останні завдання в Класі</h3>
                     <ul id="gc-log" class="gc-log"></ul>
                 </div>
@@ -501,7 +502,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=139"></script>
+    <script src="portal.js?v=140"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>
