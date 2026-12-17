@@ -2680,6 +2680,7 @@
   }
   function jrRenderGroups() {
     var g = jrGroup();
+    vedSync();
     $('#jr-groups').innerHTML = me.groups.map(function (x) {
       return '<button type="button" data-jg="' + esc(x) + '"' + (x === g ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' +
         esc(x) + ' <span class="muted">' + activeIn(x).length + '</span></button>';
@@ -2965,6 +2966,134 @@
         lines = lines.concat(csvGroup(m, dOnly));
       });
       saveCsv((dOnly ? 'Борги усі групи' : 'Журнал усі групи') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.csv', lines);
+    });
+  });
+
+  /* --- відомість для класного керівника: один рядок на студента, файл Excel (.xlsx) --- */
+  function gradeShare(x, scale) {
+    var g = String(x.grade == null ? '' : x.grade).trim().replace(/,/g, '.');
+    var m = /^(\d+(?:\.\d+)?)\s*(?:з|\/)\s*(\d+(?:\.\d+)?)$/i.exec(g);
+    if (m) return Number(m[2]) > 0 ? Math.min(1, Number(m[1]) / Number(m[2])) : null;
+    if (!/^\d+(?:\.\d+)?$/.test(g)) return null;
+    var n = Number(g);
+    if (String(x.id || '').indexOf('auto|') === 0 || x.source === 'авто') return n <= 5 ? n / 5 : null;
+    if (n <= scale) return n / scale;
+    return n <= 12 ? n / 12 : null;
+  }
+  function vedRows(m, scale) {
+    return m.studs.filter(function (s) { return !s.gone; }).map(function (s) {
+      var sh = [];
+      m.cols.forEach(function (c) {
+        var v = m.cells[s.email + '|' + c.key];
+        if (!v) return;
+        var last = null;
+        v.forEach(function (x) { var r = gradeShare(x, scale); if (r !== null && (!last || new Date(x.date) >= new Date(last.date))) last = { date: x.date, r: r }; });
+        if (last) sh.push(last.r);
+      });
+      var grade = '';
+      if (sh.length) {
+        var avg = sh.reduce(function (a, b) { return a + b; }, 0) / sh.length;
+        grade = Math.max(scale === 5 ? 2 : 1, Math.round(avg * scale + 1e-9));
+      }
+      return { name: s.name, grade: grade, debt: s.debt.map(function (c) { return colName(c, m); }).join(', ') };
+    });
+  }
+  // найпростіший запис .xlsx без бібліотек: zip без стиснення
+  var CRC_T = null;
+  function crc32(b) {
+    if (!CRC_T) { CRC_T = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < b.length; i++) crc = CRC_T[(crc ^ b[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipStore(files) {
+    var enc = new TextEncoder(), parts = [], cd = [], off = 0;
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
+      var head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+      parts.push(new Uint8Array(head), name, data);
+      cd.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += head.length + name.length + data.length;
+    });
+    var cdLen = cd.reduce(function (a, b) { return a + b.length; }, 0);
+    return new Blob(parts.concat(cd, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cdLen), u32(off), u16(0)))]),
+      { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function xmlEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // rows: [[{v, s}...]], s — номер стилю; cols — ширини; merges — ['A1:D1']
+  function xlsxBlob(sheetName, cols, rows, merges) {
+    var L = 'ABCDEFGHIJ';
+    var sd = rows.map(function (r, i) {
+      if (!r) return '';
+      return '<row r="' + (i + 1) + '"' + (r.h ? ' ht="' + r.h + '" customHeight="1"' : '') + '>' + r.cells.map(function (c, j) {
+        if (!c) return '';
+        var ref = L[j] + (i + 1), st = c.s ? ' s="' + c.s + '"' : '';
+        if (c.v === '' || c.v == null) return '<c r="' + ref + '"' + st + '/>';
+        if (typeof c.v === 'number') return '<c r="' + ref + '"' + st + '><v>' + c.v + '</v></c>';
+        return '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(c.v) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var sheet = X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
+      '<cols>' + cols.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' +
+      '<sheetData>' + sd + '</sheetData>' +
+      (merges.length ? '<mergeCells count="' + merges.length + '">' + merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
+      '<pageMargins left="0.6" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    var bd = '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>';
+    var styles = X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="4"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font><font><i/><sz val="11"/><name val="Times New Roman"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7ECF3"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + bd + '</borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+      '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>' +
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    return zipStore([
+      ['[Content_Types].xml', X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels', X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', styles],
+      ['xl/worksheets/sheet1.xml', sheet]
+    ]);
+  }
+  function saveBlob(name, blob) {
+    if (!window.URL || !URL.createObjectURL || !window.TextEncoder) { say('Цей браузер не вміє зберігати файл.', true); return; }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name.replace(/[\\/:*?"<>|]+/g, ' ');
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  function vedScale(g) { var v = ''; try { v = localStorage.getItem('vedScale|' + g) || ''; } catch (e) {} return v === '12' ? 12 : 5; }
+  function vedSync() { if ($('#jr-ved-scale')) $('#jr-ved-scale').value = String(vedScale(jrGroup())); }
+  $('#jr-ved-scale').addEventListener('change', function () { try { localStorage.setItem('vedScale|' + jrGroup(), $('#jr-ved-scale').value); } catch (e) {} });
+  $('#jr-ved').addEventListener('click', function () {
+    if (!jr) return;
+    var g = jrGroup(), sb = $('#jr-fsubj').value, kd = $('#jr-fkind').value, scale = Number($('#jr-ved-scale').value) === 12 ? 12 : 5;
+    jrLoadItems(g).then(function () {
+      var m = matrixFor(g, sb, kd), rows = vedRows(m, scale);
+      var C = function (v, s) { return { v: v, s: s }; };
+      var out = [
+        { cells: [C('Відомість успішності, група ' + g, 1), C('', 1), C('', 1), C('', 1)], h: 22 },
+        { cells: [C((sb || 'Усі предмети') + (kd ? ', ' + kindName(kd).toLowerCase() : '') + ', станом на ' + today(), 2), C('', 2), C('', 2), C('', 2)] },
+        null,
+        { cells: [C('№', 3), C('Прізвище та ім\u2019я', 3), C('Оцінка', 3), C('Що доздати', 3)], h: 20 }
+      ];
+      rows.forEach(function (r, i) { out.push({ cells: [C(i + 1, 5), C(r.name, 4), C(r.grade, 5), C(r.debt || '—', 4)] }); });
+      if (!rows.length) out.push({ cells: [C('', 4), C('У групі немає студентів', 4), C('', 5), C('', 4)] });
+      var end = out.length + 1;
+      out.push(null, { cells: [C('Оцінка: середнє за зданими роботами за ' + scale + '-бальною шкалою. Її можна виправити в цьому файлі.', 6), C('', 6), C('', 6), C('', 6)], h: 32 },
+        null, { cells: [C(''), C('Викладач ______________________')] });
+      saveBlob('Відомість ' + g + (sb ? ' ' + sb : '') + (kd ? ' ' + kindName(kd) : '') + ' ' + today() + '.xlsx',
+        xlsxBlob('Відомість ' + g, [6, 34, 10, 60], out, ['A1:D1', 'A2:D2', 'A' + (end + 1) + ':D' + (end + 1)]));
     });
   });
 

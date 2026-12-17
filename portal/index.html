@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css?v=3">
-    <link rel="stylesheet" href="portal.css?v=69">
+    <link rel="stylesheet" href="portal.css?v=70">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
     <link rel="manifest" href="../manifest.webmanifest">
@@ -323,8 +323,13 @@
                     <div id="jr-grid-view">
                         <p class="jr-legend"><span class="jr-c-ok">5</span> оцінка <span class="jr-c-wait">здано</span> чекає перевірки <span class="jr-c-miss">—</span> немає роботи. Натисніть на назву роботи, щоб побачити, хто її не здав, або на прізвище, щоб відкрити всі оцінки студента.</p>
                         <div class="table-wrap jr-scroll"><table class="adm-table jr-matrix" id="jr-matrix"></table></div>
+                        <div class="jr-ved">
+                            <div class="jr-ved-text"><b>Відомість для класного керівника</b><span class="muted">Один рядок на студента: прізвище, оцінка і що доздати. Файл Excel, готовий до друку.</span></div>
+                            <div class="fld fld-s"><label for="jr-ved-scale">Оцінка за шкалою</label><select id="jr-ved-scale"><option value="5">5-бальною</option><option value="12">12-бальною</option></select></div>
+                            <button id="jr-ved" class="btn" type="button">Скачати відомість групи</button>
+                        </div>
                         <div class="adm-save">
-                            <button id="jr-csv" class="btn" type="button">Скачати журнал групи</button>
+                            <button id="jr-csv" class="btn btn-ghost" type="button">Скачати журнал групи</button>
                             <button id="jr-csv-all" class="btn btn-ghost" type="button">Скачати всі групи</button>
                             <span class="muted">Файл відкривається в Excel або Google Таблицях.</span>
                         </div>
@@ -502,7 +507,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=141"></script>
+    <script src="portal.js?v=142"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

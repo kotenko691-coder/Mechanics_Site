@@ -844,3 +844,10 @@ html.themed .rp-ok td:last-child, html.themed .rp-bad td:last-child, html.themed
   body.rp-on .rp-in { max-width: none; border-radius: 0; padding: 0; color: #000; background: #fff; }
   body.rp-on .rp-bar { display: none; }
 }
+
+/* відомість для класного керівника */
+.jr-ved { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; margin: 18px 0 6px; padding: 14px 16px; border: 1px solid #c9d3e0; background: #f4f7fb; border-radius: 6px; }
+.jr-ved-text { flex: 1 1 300px; display: flex; flex-direction: column; gap: 3px; }
+.jr-ved .fld select { background: transparent; }
+.jr-ved .btn { margin: 0; }
+html.themed .jr-ved { background: var(--t-soft); border-color: var(--t-fg); color: var(--t-fg); }
