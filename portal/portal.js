@@ -62,7 +62,7 @@
     lecture: 'Відкриваємо лекцію…', done: 'Зберігаємо…', admin: 'Завантажуємо список студентів…',
     admin_status: 'Зберігаємо…', admin_code: 'Зберігаємо…', admin_points: 'Зберігаємо…', rating: 'Рахуємо рейтинг…',
     test_open: 'Відкриваємо тест…', test_submit: 'Перевіряємо відповіді…', my_grades: 'Збираємо ваші справи…',
-    work_submit: 'Надсилаємо роботу…', auto_open: 'Готуємо ваше завдання…', auto_step: 'Перевіряємо крок…', auto_reset: 'Готуємо нові числа…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…', push_sub: 'Вмикаємо сповіщення…', admin_auto: 'Збираємо роботи студентів…', admin_auto_report: 'Готуємо звіт…', admin_auto_retake: 'Дозволяємо пройти знову…'
+    work_submit: 'Надсилаємо роботу…', auto_open: 'Готуємо ваше завдання…', auto_step: 'Перевіряємо крок…', auto_submit: 'Перевіряємо роботу…', admin_stats: 'Рахуємо статистику…', auto_reset: 'Готуємо нові числа…', admin_journal: 'Завантажуємо журнал…', admin_grade: 'Зберігаємо оцінку…', admin_grade_del: 'Видаляємо…', push_sub: 'Вмикаємо сповіщення…', admin_auto: 'Збираємо роботи студентів…', admin_auto_report: 'Готуємо звіт…', admin_auto_retake: 'Дозволяємо пройти знову…'
   };
   var pending = 0, loaderTimer = null;
 
@@ -1351,7 +1351,7 @@
     if (t) return t;
     try { t = localStorage.getItem('admTab') || ''; } catch (err) {}
     var ok = $('#adm-tabs').querySelector('button[data-at="' + t + '"]');
-    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn()) || (ok.getAttribute('data-p') && !pOn()) || (ok.getAttribute('data-g') && !gOn())) t = jOn() ? 'check' : 'students';
+    if (!t || !ok || (ok.getAttribute('data-j') && !jOn()) || (ok.getAttribute('data-o') && !oOn()) || (ok.getAttribute('data-p') && !pOn()) || (ok.getAttribute('data-g') && !gOn()) || (ok.getAttribute('data-st') && !stOn())) t = jOn() ? 'check' : 'students';
     return t;
   }
   function setAdmTab(t) {
@@ -1361,6 +1361,7 @@
       if (b.getAttribute('data-o')) b.hidden = !oOn();
       if (b.getAttribute('data-p')) b.hidden = !pOn();
       if (b.getAttribute('data-g')) b.hidden = !gOn();
+      if (b.getAttribute('data-st')) b.hidden = !stOn();
       b.className = b.getAttribute('data-at') === t ? 'on' : '';
       b.setAttribute('aria-selected', b.getAttribute('data-at') === t ? 'true' : 'false');
     });
@@ -1373,6 +1374,7 @@
     if (t === 'check' && jr) renderCheck();
     if (t === 'journal' && jr) renderJournalView();
     if (t === 'push') loadPushInfo();
+    if (t === 'stats') stLoad();
     if (t === 'gclass') loadGclass();
     if (t === 'open') {
       me.groups.forEach(function (g) { if (!Object.keys(opDirty).some(function (k) { return k.indexOf(g + '|') === 0; })) { delete grpAll[g]; delete jrItems[g]; } });
@@ -1706,16 +1708,16 @@
     });
   }
 
-  function auField(f) {
-    var k = f[0], val = (au.vals[k] || {});
+  function auField(f, st) {
+    var k = f[0], val = (au.vals[(st ? st + '|' : '') + k] || {});
     return '<label class="au-f"><span class="au-n">' + auName(f[1], f[2]) + ' =</span>' +
       '<input type="text" inputmode="decimal" autocomplete="off" data-k="' + k + '" value="' + esc(val.v || '') + '">' +
       '<select data-u="' + k + '" aria-label="Одиниці"><option value="">одиниці</option>' +
       AU_UNITS.map(function (u) { return '<option' + (val.u === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>';
   }
 
-  function auGenField(f) {
-    var val = au.vals[f.k] || {};
+  function auGenField(f, st) {
+    var val = au.vals[(st ? st + '|' : '') + f.k] || {};
     var lab = '<span class="au-n">' + auName(f.n, f.s) + (f.o ? '' : ' =') + '</span>';
     if (f.o) {
       return '<label class="au-f">' + lab + '<select data-k="' + f.k + '"><option value="">виберіть</option>' +
@@ -1730,18 +1732,84 @@
     return null;
   }
 
+  // Нова здача: студент вписує відповіді в усі кроки, перевірка одна після «Відправити роботу»
+  function auWhole() { return !!(au && me && me.whole); }
+  function auStepOf(k) { var sf = au.v.stepsFull || []; for (var i = 0; i < sf.length; i++) if (sf[i].key === k) return sf[i]; return null; }
+  function auWholeForm() {
+    var v = au.v, steps = v.steps || [], html = '';
+    html += '<form class="au-whole" id="au-form" novalidate>';
+    for (var i = v.cur; i < steps.length; i++) {
+      var key = steps[i].key;
+      html += '<fieldset class="au-step au-ws" data-step="' + key + '"><legend class="au-k">Крок ' + (i + 1) + ' з ' + steps.length + ': ' + auSub(steps[i].name) + '</legend>' +
+        '<p>' + (v.gen ? ((auStepOf(key) || {}).ask || '') : (AU_ASK[key] || '')) + '</p>';
+      if (v.gen) {
+        html += '<div class="au-fields">' + (((auStepOf(key) || {}).fields) || []).map(function (f) { return auGenField(f, key); }).join('') + '</div>';
+      } else if (key === 'scheme') {
+        html += ['A', 'B'].map(function (s) {
+          return '<fieldset class="au-sup"><legend>Опора ' + s + (s === 'A' ? ', нерухома' : ', рухома') + '</legend>' +
+            AU_SUPS[s].map(function (r) {
+              return '<label><input type="checkbox" data-s="' + s + '" value="' + r[0] + '"' + (au.sel[s].indexOf(r[0]) >= 0 ? ' checked' : '') + '> ' + auName(r[1], r[2]) + '</label>';
+            }).join('') + '</fieldset>';
+        }).join('');
+      } else {
+        html += '<div class="au-fields">' + (AU_FIELDS[key] || []).map(function (f) { return auField(f, key); }).join('') + '</div>';
+      }
+      html += '</fieldset>';
+    }
+    if (au.msg) html += '<p class="au-msg ' + au.msg.cls + '">' + au.msg.text + '</p>';
+    html += '<button type="submit" class="btn">' + (au.confirm ? 'Так, відправити роботу' : 'Відправити роботу') + '</button>' +
+      '<p class="muted au-note">Після відправки змінити відповіді вже не можна.</p></form>';
+    return html;
+  }
+  // Збирає відповіді всієї роботи з форми; пам'ятає введене, щоб не загубити при перемальовуванні
+  function auCollect(f) {
+    var ans = {}, miss = [];
+    [].forEach.call(f.querySelectorAll('fieldset.au-ws'), function (fs, idx) {
+      var key = fs.getAttribute('data-step'), a = {}, empty = false;
+      if (key === 'scheme' && !au.v.gen) {
+        a.A = au.sel.A.slice(); a.B = au.sel.B.slice();
+        if (!a.A.length && !a.B.length) empty = true;
+      } else if (au.v.gen) {
+        [].forEach.call(fs.querySelectorAll('[data-k]'), function (el) {
+          var val = String(el.value || '').trim(), k = el.getAttribute('data-k');
+          au.vals[key + '|' + k] = { v: val };
+          if (!val) empty = true;
+          a[k] = val;
+        });
+      } else {
+        (AU_FIELDS[key] || []).forEach(function (fl) {
+          var k = fl[0], inp = fs.querySelector('[data-k="' + k + '"]'), un = fs.querySelector('[data-u="' + k + '"]');
+          var val = String(inp.value || '').trim();
+          au.vals[key + '|' + k] = { v: val, u: un.value };
+          if (!val || !un.value) empty = true;
+          a[k] = val; a[k + 'u'] = un.value;
+        });
+      }
+      ans[key] = a;
+      if (empty) miss.push(au.v.cur + idx + 1);
+    });
+    return { ans: ans, miss: miss };
+  }
+
   function renderAuto() {
     var box = $('#au-box');
     if (!au) return;
     var v = au.v, steps = v.steps || [], html = '';
+    var whole = auWhole();
     html += '<h3>Ваше завдання: свої числа</h3>';
     if (!v.preview && v.attempt > 1) html += '<p class="au-prev">Викладач дозволив пройти цю роботу ще раз (спроба ' + v.attempt + '). Числа нові. Оцінка за цю спробу замінить попередню.</p>';
     if (v.preview) {
       html += '<p class="au-prev">Так завдання бачать студенти. У кожного студента свої числа, у вас пробні. ' +
         '<button type="button" class="btn btn-ghost" id="au-reset">Почати заново з новими числами</button></p>';
     }
-    html += '<p class="muted">Розв’язуйте в зошиті й вписуйте відповіді крок за кроком: сайт перевіряє кожен крок одразу. ' +
-      'На крок ' + v.tries + ' спроби: з першої 2 бали, з другої 1. ' + (v.gen ? 'Дробові числа пишіть через кому, одиниці вказані біля поля.' : 'Дробові числа пишіть до сотих, через кому.') + '</p>';
+    var numHint = v.gen ? 'Дробові числа пишіть через кому, одиниці вказані біля поля.' : 'Дробові числа пишіть до сотих, через кому.';
+    if (whole && !v.done) {
+      html += '<p class="muted">Розв’яжіть задачу в зошиті й впишіть відповіді в усі кроки. Сайт перевірить роботу один раз, коли ви натиснете «Відправити роботу», і покаже помилки та оцінку. ' +
+        'За кожен правильний крок 2 бали. ' + numHint + '</p>';
+    } else if (!whole) {
+      html += '<p class="muted">Розв’язуйте в зошиті й вписуйте відповіді крок за кроком: сайт перевіряє кожен крок одразу. ' +
+        'На крок ' + v.tries + ' спроби: з першої 2 бали, з другої 1. ' + numHint + '</p>';
+    }
     if (v.gen) {
       var svg = '';
       try { svg = window.AUD && window.AUD[v.type] ? window.AUD[v.type](v.params) : ''; } catch (er) { svg = ''; }
@@ -1749,18 +1817,24 @@
       if (v.type === 'nsig' || v.type === 'disp') html += '<p class="muted">A у мм², l у ' + (v.type === 'disp' ? 'мм' : 'м') + ', F у кН. Сила зі стрілкою вліво від бруса розтягує його.</p>';
     } else html += '<div class="au-cv"><canvas id="au-cv" role="img" aria-label="Схема балки з навантаженнями"></canvas></div>';
     if (v.list && v.list.length) {
+      var bad = v.list.filter(function (x) { return !x.ok; }).length;
+      if (v.done && whole) html += '<p class="au-res-h"><b>' + (bad ? 'Помилки в кроках: ' + bad + ' з ' + v.list.length + '.' : 'Усі кроки правильні.') + '</b></p>';
+      else if (!v.done && whole) html += '<p class="muted">Ці кроки ви вже здали раніше:</p>';
       html += '<ol class="au-done">' + v.list.map(function (x) {
         return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><b>' + (x.ok ? '✓' : '✗') + ' ' + auSub(x.name) + '</b>' +
           (x.ok ? ' <span class="muted">' + x.pts + ' ' + (x.pts === 1 ? 'бал' : 'бали') + (x.tries > 1 ? ', з ' + x.tries + '-ї спроби' : '') + '</span>'
-            : ' <span class="muted">0 балів. Правильно: ' + auSub(x.shown) + '</span>') + '</li>';
+            : ' <span class="muted">0 балів.</span>' + (x.hint ? '<span class="au-hint">' + auSub(x.hint) + '</span>' : '') +
+              '<span class="au-right">Правильно: ' + auSub(x.shown) + '</span>') + '</li>';
       }).join('') + '</ol>';
     }
-    if (au.msg) html += '<p class="au-msg ' + au.msg.cls + '">' + au.msg.text + '</p>';
+    if (au.msg && !(whole && !v.done)) html += '<p class="au-msg ' + au.msg.cls + '">' + au.msg.text + '</p>';
     if (v.done) {
       html += '<div class="au-final"><p><b>Готово: ' + v.points + ' з ' + v.max + ' балів, оцінка ' + esc(v.grade) + '.</b></p>' +
         (v.preview ? (v.flag ? '<p>Студент із таким часом отримав би позначку «дуже швидко».</p>' : '') +
           '<p class="muted">Студентам оцінка сама потрапляє в журнал, у колонку цієї практичної.</p>'
           : '<p>Оцінка вже в журналі. Розв’язок залиште в зошиті: викладач може попросити показати його на парі.</p>') + '</div>';
+    } else if (whole) {
+      html += auWholeForm();
     } else {
       var key = steps[v.cur] ? steps[v.cur].key : '';
       var left = v.tries - (v.curTries || 0);
@@ -1958,6 +2032,7 @@
   if ($('#au-box')) $('#au-box').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!au || au.busy) return;
+    if (auWhole()) { auSubmitWhole(e.target); return; }
     var f = e.target, key = f.getAttribute('data-step'), ans = {}, miss = false;
     if (au.v.gen) {
       [].forEach.call(f.querySelectorAll('[data-k]'), function (el) {
@@ -2003,6 +2078,36 @@
     }, function (er) { au.busy = false; fail(er); });
   });
 
+  function auSubmitWhole(f) {
+    var c = auCollect(f);
+    if (c.miss.length && !au.confirm) {
+      au.confirm = true;
+      au.msg = { cls: 'bad', text: 'Не заповнено: ' + (c.miss.length === 1 ? 'крок ' : 'кроки ') + c.miss.join(', ') + '. Порожні кроки отримають 0 балів. ' +
+        'Допишіть їх або натисніть «Так, відправити роботу», якщо хочете відправити так.' };
+      renderAuto();
+      return;
+    }
+    var it = au.it;
+    au.busy = true;
+    var btn = f.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    api('auto_submit', { id: it.id, group: viewGroup, ans: c.ans }).then(function (v) {
+      au.busy = false;
+      if (current !== it || !au) return;
+      var wasDone = au.v.done;
+      if (au.v.preview) v.preview = true;
+      au.v = v; au.vals = {}; au.confirm = false;
+      au.msg = v.again ? { cls: 'bad', text: 'Цю роботу вже відправлено раніше, тому показую її результат.' } : null;
+      renderAuto();
+      var b = $('#au-box');
+      if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (v.done && !wasDone) {
+        auShowCalc();
+        if (!me.isOwner) loadMy(true).catch(function () {});
+      }
+    }, function (er) { au.busy = false; if (btn) btn.disabled = false; fail(er); });
+  }
+
   if ($('#au-jump')) $('#au-jump').addEventListener('click', function () {
     var b = $('#au-box');
     if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2029,6 +2134,7 @@
     var list = items.filter(inMy);
     var subs = subjectsOf(list);
     var todoN = 0, doneN = 0, todo = '', done = '';
+    var kn = { lec: [0, 0], test: [0, 0], prac: [0, 0] }, tPct = [];
     subs.forEach(function (sb) {
       var mine = list.filter(function (i) { return (i.subject || '') === sb; });
       var tTodo = [], wTodo = [], lTodo = [], tDone = [], wDone = [], lDone = [];
@@ -2040,6 +2146,10 @@
       });
       var nT = tTodo.length + wTodo.length + lTodo.length, nD = tDone.length + wDone.length + lDone.length;
       todoN += nT; doneN += nD;
+      kn.lec[0] += lDone.length; kn.lec[1] += lDone.length + lTodo.length;
+      kn.test[0] += tDone.length; kn.test[1] += tDone.length + tTodo.length;
+      kn.prac[0] += wDone.length; kn.prac[1] += wDone.length + wTodo.length;
+      tDone.forEach(function (x) { if (+x[1].total) tPct.push(100 * x[1].score / x[1].total); });
       var head = subs.length > 1 ? '<h4 class="my-subj">' + esc(sb || 'Інше') + '</h4>' : '';
       if (nT) {
         todo += head;
@@ -2057,10 +2167,21 @@
       }
     });
     var grades = (myData && myData.grades) || [];
+    // середня оцінка: лише оцінки за 5-бальною шкалою (тести рахуємо окремо, у відсотках)
+    var nums = grades.map(function (g) { return String(g.grade || '').trim().replace(',', '.'); })
+      .filter(function (x) { return /^[1-5](\.\d+)?$/.test(x); }).map(Number);
+    var avg = nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : null;
+    var tAvg = tPct.length ? Math.round(tPct.reduce(function (a, b) { return a + b; }, 0) / tPct.length) : null;
+    var all = todoN + doneN, pct = all ? Math.round(100 * doneN / all) : 0;
+    var kindLine = [['lec', 'Лекції'], ['test', 'Тести'], ['prac', 'Практичні']].filter(function (k) { return kn[k[0]][1]; })
+      .map(function (k) { return '<span>' + k[1] + ': <b>' + kn[k[0]][0] + ' з ' + kn[k[0]][1] + '</b></span>'; }).join('');
     $('#my-sum').innerHTML =
+      '<div class="my-prog"><p class="my-prog-t"><b>Зроблено ' + doneN + ' з ' + all + '</b> <span>(' + pct + '%)</span></p>' +
+      '<div class="my-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
+      (kindLine ? '<p class="my-kinds">' + kindLine + '</p>' : '') + '</div>' +
       '<div><b>' + todoN + '</b><span>треба зробити</span></div>' +
-      '<div><b>' + doneN + '</b><span>зроблено</span></div>' +
-      '<div><b>' + grades.length + '</b><span>оцінок</span></div>';
+      '<div><b>' + (avg == null ? '—' : String(Math.round(avg * 10) / 10).replace('.', ',')) + '</b><span>середня оцінка' + (nums.length ? ' (' + nums.length + ')' : '') + '</span></div>' +
+      '<div><b>' + (tAvg == null ? '—' : tAvg + '%') + '</b><span>правильних у тестах</span></div>';
     $('#my-todo').innerHTML = todo || '<p class="muted">Усе зроблено. Нові завдання з’являться тут.</p>';
     $('#my-done').innerHTML = done || '<p class="muted">Поки нічого. Почніть із тесту або лекції зі списку вище.</p>';
     myLeft = { todo: todoN };
@@ -2116,7 +2237,7 @@
       if (needsWork(it)) { var w = autoOf(it); return !(w && w.done); }
       return !it.done;
     }).length;
-    el.textContent = n ? 'Треба зробити: ' + n + '. Відкрити «Мої справи» →' : 'Усе зроблено. Відкрити «Мої справи» →';
+    el.textContent = n ? 'Треба зробити: ' + n + '. Відкрити «Мій прогрес» →' : 'Усе зроблено. Відкрити «Мій прогрес» →';
     el.hidden = false;
   }
 
@@ -2650,6 +2771,131 @@
   }
   // усі матеріали групи (як їх бачить викладач), з датами відкриття
   var grpAll = {}, grpWait = {};
+  /* ----- статистика для викладача: входи, здані роботи, де помиляються ----- */
+  function stOn() { return !!(me && me.stats && jOn()); }
+  var stData = null, stBusy = null, stG = '';
+  function stLoad(force) {
+    if (!stOn()) return;
+    if (!jr) loadJournal();
+    else if (!ck) ckLoad();
+    if (stData && !force) { renderStats(); return; }
+    $('#st-box').innerHTML = '<p class="muted">Рахую статистику…</p>';
+    if (stBusy) return;
+    stBusy = api('admin_stats', null, true).then(function (r) { stData = r; stBusy = null; renderStats(); }, function (err) {
+      stBusy = null;
+      $('#st-box').innerHTML = '<p class="msg error">Не вдалося порахувати статистику. Спробуйте ще раз пізніше.</p>';
+      if (err && err.message === 'AUTH') fail(err);
+    });
+  }
+  function stPct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+  function stNum(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
+  // зведення по групі: хто заходив, скільки здано, середня оцінка
+  function stGroup(g) {
+    var studs = activeIn(g), v = stData.visits || {}, now = Date.now();
+    var d7 = 0, d30 = 0;
+    studs.forEach(function (st) {
+      var x = v[String(st.email).toLowerCase()];
+      if (!x) return;
+      var t = new Date(x.last).getTime();
+      if (now - t <= 7 * 864e5) d7++;
+      if (now - t <= 30 * 864e5) d30++;
+    });
+    var r = { studs: studs, d7: d7, d30: d30, need: 0, ok: 0, sum: 0, nn: 0, ready: !!(grpAll[g] && ck && jr) };
+    if (r.ready) {
+      ckWorks(g).filter(function (w) { return w.k !== 'hand'; }).forEach(function (w) {
+        studs.forEach(function (st) {
+          var c = ckCell(st, w);
+          r.need++;
+          if (c.st === 'ok') {
+            r.ok++;
+            var gv = String(c.grade || '').trim().replace(',', '.');
+            if (w.k === 'auto' && /^[1-5](\.\d+)?$/.test(gv)) { r.sum += +gv; r.nn++; }
+          }
+        });
+      });
+    }
+    return r;
+  }
+  function renderStats() {
+    if (!stData) return;
+    var groups = me.groups || [];
+    var g = groups.indexOf(stG) >= 0 ? stG : defGroup();
+    stG = g;
+    setSel($('#st-group'), gOpts(false), g, g);
+    var wait = groups.filter(function (x) { return !grpAll[x]; });
+    if (wait.length) Promise.all(wait.map(grpLoad)).then(function () { if (admTab === 'stats') renderStats(); });
+    // 1) усі групи
+    var h = '<h3>Усі групи</h3><div class="table-wrap"><table class="adm-table st-table"><thead><tr><th>Група</th><th>Студентів</th><th>Заходили за 7 днів</th><th>За 30 днів</th><th>Здано робіт</th><th>Середня оцінка за практичні</th></tr></thead><tbody>' +
+      groups.map(function (x) {
+        var r = stGroup(x);
+        return '<tr' + (x === g ? ' class="on"' : '') + '><td><button type="button" class="ck-name" data-stg="' + esc(x) + '">' + esc(x) + '</button></td><td>' + r.studs.length + '</td>' +
+          '<td>' + r.d7 + '</td><td>' + r.d30 + '</td>' +
+          '<td>' + (r.ready ? (r.need ? r.ok + ' з ' + r.need + ' (' + stPct(r.ok, r.need) + '%)' : '—') : '…') + '</td>' +
+          '<td>' + (r.ready ? (r.nn ? stNum(r.sum / r.nn) : '—') : '…') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted">Здано робіт: практичні з автоперевіркою й тести, які вже відкриті групі, на кожного активного студента.</p>';
+    // 2) обрана група: хто давно не заходив
+    var r = stGroup(g), v = stData.visits || {}, now = Date.now();
+    h += '<h3>Група ' + esc(g) + '</h3>';
+    h += '<div class="my-sum"><div><b>' + r.d7 + ' з ' + r.studs.length + '</b><span>заходили за 7 днів</span></div>' +
+      '<div><b>' + (r.ready && r.need ? stPct(r.ok, r.need) + '%' : '—') + '</b><span>робіт здано</span></div>' +
+      '<div><b>' + (r.nn ? stNum(r.sum / r.nn) : '—') + '</b><span>середня оцінка за практичні</span></div></div>';
+    var away = r.studs.map(function (st) {
+      var x = v[String(st.email).toLowerCase()];
+      return { name: st.name, t: x ? new Date(x.last).getTime() : 0, n30: x ? x.days30 : 0 };
+    }).filter(function (x) { return !x.t || now - x.t > 7 * 864e5; }).sort(function (a, b) { return a.t - b.t; });
+    h += '<p class="my-kind">Не заходили більше тижня' + (away.length ? ' (' + away.length + ')' : '') + '</p>';
+    h += away.length ? '<ul class="st-away">' + away.map(function (x) {
+      return '<li><b>' + esc(x.name) + '</b> <span class="muted">' + (x.t ? 'останній раз ' + esc(fmtDate(new Date(x.t).toISOString())) : 'жодного разу') + '</span></li>';
+    }).join('') + '</ul>' : '<p class="muted">Усі заходили цього тижня.</p>';
+    // 3) де найчастіше помиляються
+    var inG = {};
+    r.studs.forEach(function (st) { inG[String(st.email).toLowerCase()] = 1; });
+    var titles = {};
+    (grpAll[g] || []).forEach(function (i) { titles[i.id] = i.title; });
+    var sAgg = {};
+    (stData.steps || []).forEach(function (x) {
+      if (!inG[x.email]) return;
+      String(x.r).split('').forEach(function (c, i) {
+        var k = x.id + '|' + i, a = sAgg[k] = sAgg[k] || { id: x.id, i: i, n: 0, bad: 0 };
+        a.n++; if (c !== '1') a.bad++;
+      });
+    });
+    var sTop = Object.keys(sAgg).map(function (k) { return sAgg[k]; }).filter(function (a) { return a.bad > 0; })
+      .sort(function (a, b) { return (b.bad / b.n - a.bad / a.n) || (b.bad - a.bad); }).slice(0, 8);
+    h += '<h3>Де найчастіше помиляються</h3><p class="my-kind">Кроки практичних</p>';
+    h += sTop.length ? '<ol class="st-err">' + sTop.map(function (a) {
+      var nm = ((stData.stepNames || {})[a.id] || [])[a.i] || ('крок ' + (a.i + 1));
+      return '<li><span class="st-bar"><i style="width:' + stPct(a.bad, a.n) + '%"></i></span><b>' + stPct(a.bad, a.n) + '%</b> ' +
+        esc(titles[a.id] || 'Практична') + ', крок ' + (a.i + 1) + ': ' + auSub(nm) + ' <span class="muted">(помилились ' + a.bad + ' з ' + a.n + ')</span></li>';
+    }).join('') + '</ol>' : '<p class="muted">Помилок у практичних поки немає, або студенти групи ще їх не здавали.</p>';
+    var tAgg = {};
+    (stData.tests || []).forEach(function (x) {
+      if (!inG[x.email]) return;
+      String(x.r).split(',').forEach(function (p) {
+        var m = /^(\d+):([01])$/.exec(p);
+        if (!m) return;
+        var k = x.id + '|' + x.v + '|' + m[1], a = tAgg[k] = tAgg[k] || { id: x.id, v: x.v, q: +m[1], n: 0, bad: 0 };
+        a.n++; if (m[2] !== '1') a.bad++;
+      });
+    });
+    var tTop = Object.keys(tAgg).map(function (k) { return tAgg[k]; }).filter(function (a) { return a.bad > 0; })
+      .sort(function (a, b) { return (b.bad / b.n - a.bad / a.n) || (b.bad - a.bad); }).slice(0, 8);
+    h += '<p class="my-kind">Питання тестів</p>';
+    h += tTop.length ? '<ol class="st-err">' + tTop.map(function (a) {
+      var qs = (stData.qtext || {})[a.id + '|' + a.v] || [], q = qs.filter(function (z) { return z.n === a.q; })[0];
+      return '<li><span class="st-bar"><i style="width:' + stPct(a.bad, a.n) + '%"></i></span><b>' + stPct(a.bad, a.n) + '%</b> ' +
+        esc(titles[a.id] || 'Тест') + ', варіант ' + esc(a.v) + ', питання ' + a.q + (q ? ': ' + esc(q.t) : '') + ' <span class="muted">(помилились ' + a.bad + ' з ' + a.n + ')</span></li>';
+    }).join('') + '</ol>' : '<p class="muted">Відповіді на питання тестів сайт збирає з цього оновлення. Дані з’являться, коли студенти пройдуть нові тести.</p>';
+    $('#st-box').innerHTML = h;
+  }
+  if ($('#st-group')) $('#st-group').addEventListener('change', function () { stG = this.value; renderStats(); });
+  if ($('#st-box')) $('#st-box').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-stg]');
+    if (b) { stG = b.getAttribute('data-stg'); renderStats(); }
+  });
+  if ($('#st-refresh')) $('#st-refresh').addEventListener('click', function () { stLoad(true); });
+
   function grpLoad(g) {
     if (grpAll[g]) return Promise.resolve(grpAll[g]);
     if (grpWait[g]) return grpWait[g];

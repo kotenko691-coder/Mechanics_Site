@@ -851,3 +851,32 @@ html.themed .rp-ok td:last-child, html.themed .rp-bad td:last-child, html.themed
 .jr-ved .fld select { background: transparent; }
 .jr-ved .btn { margin: 0; }
 html.themed .jr-ved { background: var(--t-soft); border-color: var(--t-fg); color: var(--t-fg); }
+
+/* v33: прогрес студента */
+.my-sum > .my-prog { flex: 1 1 100%; background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.my-prog-t { margin: 0 0 8px; font-size: 17px; }
+.my-prog-t b { display: inline; font-size: 20px; }
+.my-prog-t span { opacity: .75; font-size: 15px; }
+.my-bar { height: 14px; border-radius: 7px; background: #e6e6e6; overflow: hidden; }
+.my-bar i { display: block; height: 100%; background: #1b5e20; border-radius: 7px; }
+.my-kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; font-size: 15px; }
+.my-kinds b { display: inline; font-size: inherit; font-weight: 700; }
+.my-kinds span { opacity: 1; font-size: inherit; }
+html.themed .my-sum > .my-prog { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-fg); }
+/* v33: практична цілком */
+.au-whole { margin-top: 12px; }
+.au-whole .au-ws { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; }
+.au-whole .au-ws > legend { float: left; width: 100%; padding: 0; margin: 0 0 4px; }
+.au-whole .au-ws > legend + * { clear: both; }
+.au-whole .btn { margin-top: 4px; }
+.au-note { margin: 6px 0 0; }
+.au-res-h { margin: 10px 0 4px; }
+.au-done li .au-hint { display: block; margin: 2px 0 0; color: #7a1b13; }
+.au-done li .au-right { display: block; margin: 2px 0 4px; }
+/* v33: статистика */
+.st-table tr.on td { background: #f1f1f1; }
+.st-away { margin: 4px 0 10px; padding-left: 20px; display: grid; gap: 2px; }
+.st-err { margin: 6px 0 12px; padding-left: 22px; display: grid; gap: 8px; }
+.st-err li { line-height: 1.35; }
+.st-bar { display: inline-block; vertical-align: middle; width: 70px; height: 8px; margin-right: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; }
+.st-bar i { display: block; height: 100%; background: #b42318; }

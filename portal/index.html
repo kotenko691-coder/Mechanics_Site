@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css?v=3">
-    <link rel="stylesheet" href="portal.css?v=70">
+    <link rel="stylesheet" href="portal.css?v=71">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
     <link rel="manifest" href="../manifest.webmanifest">
@@ -28,7 +28,7 @@
     <nav>
         <a href="../index.html">← На сайт</a>
         <a href="#" id="nav-home" hidden>Матеріали</a>
-        <a href="#" id="nav-my" hidden>Мої справи</a>
+        <a href="#" id="nav-my" hidden>Мій прогрес</a>
         <a href="#" id="nav-tasks" hidden>Завдання</a>
         <a href="#" id="nav-journal" hidden>Журнал</a>
         <a href="#" id="nav-calc" hidden>Калькулятори</a>
@@ -207,10 +207,10 @@
             </div>
         </section>
 
-        <!-- Мої справи -->
+        <!-- Мій прогрес -->
         <section id="v-my" hidden>
             <div class="card">
-                <h2>Мої справи</h2>
+                <h2>Мій прогрес</h2>
                 <div id="my-sum" class="my-sum"></div>
                 <h3>Треба зробити</h3>
                 <div id="my-todo"></div>
@@ -246,12 +246,23 @@
                     <button type="button" data-at="check" data-j="1">Перевірка <span id="jr-cnt" class="adm-badge" hidden></span></button>
                     <button type="button" data-at="grade" data-j="1">Оцінити групу</button>
                     <button type="button" data-at="journal" data-j="1">Журнал</button>
+                    <button type="button" data-at="stats" data-j="1" data-st="1" hidden>Статистика</button>
                     <button type="button" data-at="open" data-o="1" hidden>Відкриття матеріалів</button>
                     <button type="button" data-at="students">Студенти</button>
                     <button type="button" data-at="points">Бали й завдання</button>
                     <button type="button" data-at="push" data-p="1" hidden>Сповіщення</button>
                     <button type="button" data-at="gclass" data-g="1" hidden>Google Клас</button>
                     <button type="button" data-at="settings">Код семестру</button>
+                </div>
+
+                <!-- Статистика: входи студентів, здані роботи по групах, де найчастіше помиляються -->
+                <div class="adm-pane" data-pane="stats" hidden>
+                    <p class="muted">Скільки студентів заходять на сайт, скільки робіт здано і де найчастіше помиляються. Вхід рахується раз на день.</p>
+                    <div class="adm-bar">
+                        <div class="fld fld-s"><label for="st-group">Група</label><select id="st-group"></select></div>
+                        <button type="button" class="btn btn-ghost" id="st-refresh">Оновити</button>
+                    </div>
+                    <div id="st-box"></div>
                 </div>
 
                 <!-- Перевірка робіт: практичні з автоперевіркою, тести, звіти, повторне проходження -->
@@ -507,7 +518,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=143"></script>
+    <script src="portal.js?v=144"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>
