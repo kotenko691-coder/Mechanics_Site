@@ -3265,7 +3265,7 @@
     return fmtDate(v) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function renderGclass() {
-    var r = gc, st = $('#gc-state'), view = !!me.isExpert;
+    var r = gc, st = $('#gc-state'), view = !!me.isExpert || !!(r && r.test);
     if (!r) return;
     $('#gc-wrap').hidden = $('#gc-savebar').hidden = !r.ready;
     if (view) $('#gc-savebar').hidden = true;
@@ -3278,7 +3278,8 @@
       st.textContent = 'Зв\'язок із Google Класом вимкнено: сайт нічого не публікує в Клас і не передає оцінки. Класи груп збережено. Щоб увімкнути, один раз виконайте classSetup у редакторі скрипта.';
     } else {
       var every = r.often ? 'кожні 15 хвилин' : 'щогодини';
-      var parts = ['Підключено. Відкриті вами вручну роботи йдуть у Клас одразу, а відкриті за датою сайт публікує ' + every + ' з 7:00 до 22:00.'];
+      var parts = [r.test ? 'Пробний режим: зв\'язок працює лише для групи ' + r.test.group + ' з класом «' + String(r.test.name || '').trim() + '». Інші групи й справжні класи вимкнені. Вимкнути пробний режим: classTestOff у редакторі скрипта.' : 'Підключено.'];
+      parts.push('Відкриті вами вручну роботи йдуть у Клас одразу, а відкриті за датою сайт публікує ' + every + ' з 7:00 до 22:00.');
       if (r.often) parts.push('Оцінки за практичні й тести сайт передає в Клас ' + every + ' і повертає роботу студенту.');
       if (!r.trigger) parts.push('Перевірка за розкладом ще не налаштована: один раз виконайте classSetup у редакторі скрипта.');
       if (r.err && r.err.msg) parts.push('Остання помилка ' + gcWhen(r.err.at) + (r.err.group ? ', ' + r.err.group : '') + (r.err.title ? ', «' + r.err.title + '»' : '') + ': ' + r.err.msg + '. Сайт спробує ще раз.');
