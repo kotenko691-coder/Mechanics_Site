@@ -851,3 +851,6 @@ body.home header { min-height: 40vh; }
 .read-fold > summary::after { content: '+'; font-size: 28px; line-height: 1; font-weight: 300; }
 .read-fold[open] > summary::after { content: '\2212'; }
 .read-fold[open] > summary { margin-bottom: 14px; }@media (max-width: 640px) { .hero .feat { gap: 8px; margin: 14px 0 0; } .hero .feat span { display: none; } .hero .feat b { font-size: 14px; } }
+
+/* КАБІНЕТ: на середніх екранах меню у два рядки не лягає на заголовок */
+@media (min-width: 641px) and (max-width: 1100px) { body:not(.home) header { padding-top: 135px; } }
