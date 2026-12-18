@@ -836,3 +836,18 @@ html.themed .hero .btn-app:hover { background: #fff; color: #000; }
   nav.solid { background: #fff; }
   header { padding-top: 72px; }
 }
+
+/* ГОЛОВНА: нижча шапка, щоб «Увійти» було видно одразу; що тут є; «Читати» згорнуто */
+body.home header { min-height: 40vh; }
+@media (max-width: 640px) { body.home header { min-height: 34vh; padding-top: 70px; padding-bottom: 26px; } }
+.hero .feat { list-style: none; margin: 18px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 880px; }
+.hero .feat li { border-top: 1px solid rgba(255,255,255,.45); padding-top: 10px; display: flex; flex-direction: column; gap: 3px; }
+.hero .feat b { color: #fff; font-size: 16px; }
+.hero .feat span { color: #bdbdbd; font-size: 13px; line-height: 1.35; }
+@media (max-width: 860px) { .hero .feat { grid-template-columns: repeat(2, 1fr); } }
+.read-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.read-fold > summary::-webkit-details-marker { display: none; }
+.read-fold > summary h2 { margin: 0; }
+.read-fold > summary::after { content: '+'; font-size: 28px; line-height: 1; font-weight: 300; }
+.read-fold[open] > summary::after { content: '\2212'; }
+.read-fold[open] > summary { margin-bottom: 14px; }@media (max-width: 640px) { .hero .feat { gap: 8px; margin: 14px 0 0; } .hero .feat span { display: none; } .hero .feat b { font-size: 14px; } }
