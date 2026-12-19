@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабінет студента | Навчальний портал з механіки</title>
     <link rel="stylesheet" href="../style.css?v=5">
-    <link rel="stylesheet" href="portal.css?v=71">
+    <link rel="stylesheet" href="portal.css?v=72">
     <link rel="stylesheet" href="../theme.css?v=3">
     <script src="../theme.js?v=2"></script>
     <link rel="manifest" href="../manifest.webmanifest">
@@ -326,7 +326,7 @@
                         <div class="fld"><label for="jr-fsubj">Предмет</label><select id="jr-fsubj"></select></div>
                         <div class="fld fld-s"><label for="jr-fkind">Що показати</label><select id="jr-fkind"><option value="">Усе</option><option value="prac">Практичні</option><option value="test">Тести</option><option value="zosh">Зошит</option><option value="other">Контрольні та інше</option></select></div>
                         <div class="fld"><label for="jr-search">Знайти студента</label><input id="jr-search" type="search" maxlength="60" placeholder="Прізвище" autocomplete="off"></div>
-                        <div class="fld fld-s"><label for="jr-mode">Вигляд</label><select id="jr-mode"><option value="grid">Таблиця</option><option value="stud">Один студент</option><option value="list">Список оцінок</option></select></div>
+                        <div class="fld fld-s"><label for="jr-mode">Вигляд</label><select id="jr-mode"><option value="grid">Таблиця</option><option value="stud">Один студент</option><option value="list">Список оцінок</option><option value="paper">Як паперовий журнал</option></select></div>
                     </div>
                     <label class="jr-check"><input id="jr-debt" type="checkbox"> Показати лише тих, у кого є борги</label>
                     <div id="jr-sum" class="jr-sum"></div>
@@ -360,6 +360,16 @@
                             <button id="jr-stud-csv" class="btn" type="button">Скачати таблицю студента</button>
                             <span class="muted">Файл відкривається в Excel або Google Таблицях.</span>
                         </div>
+                    </div>
+                    <div id="jr-paper-view" hidden>
+                        <div class="adm-bar">
+                            <div class="fld fld-s"><label for="jr-pscale">Оцінки за шкалою</label><select id="jr-pscale"><option value="5">5-бальна</option><option value="12">12-бальна</option></select></div>
+                        </div>
+                        <div class="jp-sheet">
+                            <p class="jp-title">Найменування предмета: <b id="jp-subj"></b> <span id="jp-grp" class="muted"></span></p>
+                            <div class="jp-scroll"><table class="jp-table" id="jr-paper"></table></div>
+                        </div>
+                        <p class="muted jp-note">Тести та практичні з автоперевіркою переведено у вибрану шкалу (90% і вище це 5, від 75% це 4, від 60% це 3). Точне значення видно, якщо навести на оцінку. Стовпець це день, коли студент отримав оцінку.</p>
                     </div>
                     <div id="jr-list-view" hidden>
                         <div class="table-wrap">
@@ -518,7 +528,7 @@
     <script src="tasks.js?v=39"></script>
     <script src="quest-theory.js?v=39"></script>
     <script src="autodraw.js?v=1"></script>
-    <script src="portal.js?v=144"></script>
+    <script src="portal.js?v=145"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="portal-bg.js?v=39"></script>
 <script>

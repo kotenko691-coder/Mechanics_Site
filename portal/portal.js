@@ -3010,6 +3010,7 @@
     $('#jr-grid-view').hidden = mode !== 'grid';
     $('#jr-list-view').hidden = mode !== 'list';
     $('#jr-stud-view').hidden = mode !== 'stud';
+    $('#jr-paper-view').hidden = mode !== 'paper';
     $('#jr-debt').parentNode.hidden = mode !== 'grid';
     $('#jr-search').parentNode.hidden = mode === 'stud';
     var q = ($('#jr-search').value || '').trim().toLowerCase();
@@ -3025,6 +3026,11 @@
           '</td><td><button type="button" data-row="' + x.row + '" data-id="' + esc(x.id) + '" data-email="' + esc(x.email) + '" data-test="' + (isTest ? 1 : 0) + '">' +
           (isTest ? 'Дозволити пройти знову' : 'Видалити') + '</button></td></tr>';
       }).join('');
+      return;
+    }
+    if (mode === 'paper') {
+      $('#jr-sum').textContent = ''; $('#jr-who').hidden = true; $('#jr-empty').hidden = true;
+      renderPaper(g, q);
       return;
     }
     if (!jrItems[g]) {
@@ -3080,6 +3086,63 @@
         'здали ' + c.done + ' з ' + m.n + '. Ця робота ще не відкрита студентам або її немає на сайті, тому відсутні оцінки не рахуються як борги.');
     box.hidden = false;
   }
+  /* --- журнал як паперовий: рядки — студенти, стовпці — дати, у клітинках оцінки --- */
+  // оцінка як число у вибраній шкалі: «9 з 10» переводимо за відсотком, звичайні числа лишаємо, текст не рахуємо
+  function jpGrade(raw, scale) {
+    var t = String(raw == null ? '' : raw).trim().replace(',', '.'), m = /^(\d+(?:\.\d+)?)\s*з\s*(\d+(?:\.\d+)?)$/.exec(t), k, n;
+    if (m) {
+      if (!(+m[2] > 0)) return { t: String(raw), n: null };
+      k = +m[1] / +m[2];
+      n = scale === 12 ? Math.max(1, Math.round(k * 12)) : (k >= 0.9 ? 5 : k >= 0.75 ? 4 : k >= 0.6 ? 3 : 2);
+      return { t: String(n), n: n, tip: String(raw) };
+    }
+    if (/^\d+(?:\.\d+)?$/.test(t)) return { t: t.replace('.', ','), n: +t };
+    return { t: String(raw), n: null };
+  }
+  function jpDay(v) {
+    var d = new Date(v);
+    if (isNaN(d)) return null;
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return { key: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), label: p(d.getDate()) + '.' + p(d.getMonth() + 1), ts: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() };
+  }
+  function jpSurname(n) { var w = String(n || '').trim().split(/\s+/); return (w[w.length - 1] || '') + ' ' + (w[0] || ''); }
+  function renderPaper(g, q) {
+    var scale = +$('#jr-pscale').value === 12 ? 12 : 5;
+    var rows = journalRows(), days = {}, cells = {};
+    rows.forEach(function (x) {
+      var d = jpDay(x.date);
+      if (!d) return;
+      days[d.key] = d;
+      var k = x.email + '|' + d.key, v = jpGrade(x.grade, scale);
+      (cells[k] = cells[k] || []).push({ g: v, w: x.work, c: x.comment });
+    });
+    var cols = Object.keys(days).map(function (k) { return days[k]; }).sort(function (a, b) { return a.ts - b.ts; });
+    var known = {}, studs = activeIn(g).map(function (s) { known[s.email] = 1; return { email: s.email, name: s.name }; });
+    rows.forEach(function (x) { if (!known[x.email]) { known[x.email] = 1; studs.push({ email: x.email, name: x.name, gone: true }); } });
+    studs.sort(function (a, b) { return jpSurname(a.name).localeCompare(jpSurname(b.name), 'uk'); });
+    if (q) studs = studs.filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; });
+    $('#jp-subj').textContent = $('#jr-fsubj').value || SUBJ_DEFAULT[g] || 'усі предмети';
+    $('#jp-grp').textContent = 'Група ' + g;
+    var head = '<thead><tr><th class="jp-n">№ з/п</th><th class="jp-name">Прізвище та ім’я студента</th>' +
+      cols.map(function (c) { return '<th class="jp-d" title="' + esc(c.label) + '"><span>' + esc(c.label) + '</span></th>'; }).join('') +
+      '<th class="jp-sum" title="Середнє арифметичне всіх числових оцінок"><span>Середній бал</span></th><th class="jp-sum" title="Середній бал, округлений"><span>Підсумкова</span></th></tr></thead>';
+    var body = studs.map(function (s, i) {
+      var all = [];
+      var tds = cols.map(function (c) {
+        var list = cells[s.email + '|' + c.key];
+        if (!list) return '<td></td>';
+        list.forEach(function (x) { if (x.g.n != null) all.push(x.g.n); });
+        var tip = list.map(function (x) { return (x.w || '') + ': ' + (x.g.tip || x.g.t) + (x.c ? ' · ' + x.c : ''); }).join('\n');
+        return '<td title="' + esc(tip) + '">' + list.map(function (x) { return esc(x.g.t); }).join(', ') + '</td>';
+      }).join('');
+      var avg = all.length ? all.reduce(function (a, b) { return a + b; }, 0) / all.length : null;
+      return '<tr' + (s.gone ? ' class="jp-gone"' : '') + '><td class="jp-n">' + (i + 1) + '</td><td class="jp-name">' + esc(s.name) + (s.gone ? ' <span class="muted">(не в списку)</span>' : '') + '</td>' + tds +
+        '<td class="jp-sum">' + (avg == null ? '' : String(Math.round(avg * 10) / 10).replace('.', ',')) + '</td><td class="jp-sum"><b>' + (avg == null ? '' : Math.round(avg)) + '</b></td></tr>';
+    }).join('');
+    $('#jr-paper').innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (cols.length + 4) + '" class="muted">Студентів або оцінок поки немає.</td></tr>') + '</tbody>';
+  }
+  $('#jr-pscale').addEventListener('change', renderJournalView);
+
   $('#jr-groups').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-jg]');
     if (!b) return;

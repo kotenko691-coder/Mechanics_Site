@@ -880,3 +880,22 @@ html.themed .my-sum > .my-prog { background: var(--t-bg); color: var(--t-fg); bo
 .st-err li { line-height: 1.35; }
 .st-bar { display: inline-block; vertical-align: middle; width: 70px; height: 8px; margin-right: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; }
 .st-bar i { display: block; height: 100%; background: #b42318; }
+
+/* ЖУРНАЛ ЯК ПАПЕРОВИЙ: аркуш у клітинку, дати вертикально */
+.jp-sheet { background: #fdfdf8; border: 1px solid #c9cfdc; padding: 14px 14px 10px; margin-top: 10px; }
+.jp-title { margin: 0 0 10px; font-size: 16px; }
+.jp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.jp-table { border-collapse: collapse; font-size: 15px; width: 100%; background-image: linear-gradient(#e3e8f2 1px, transparent 1px), linear-gradient(90deg, #e3e8f2 1px, transparent 1px); background-size: 14px 14px; }
+.jp-table th, .jp-table td { border: 1px solid #7d8aa8; padding: 3px 5px; text-align: center; min-width: 30px; height: 30px; background: rgba(253,253,248,.55); }
+.jp-table th { background: #f1f3f9; font-weight: 600; font-size: 12px; }
+.jp-table .jp-n { width: 40px; min-width: 40px; color: #55627f; }
+.jp-table td.jp-name, .jp-table th.jp-name { text-align: left; min-width: 190px; white-space: nowrap; background: #fdfdf8; position: sticky; left: 0; }
+.jp-table th.jp-name { background: #f1f3f9; }
+.jp-table td { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; color: #1f3d99; font-size: 17px; }
+.jp-table td.jp-n, .jp-table td.jp-name { font-family: inherit; color: inherit; font-size: 15px; }
+.jp-table th.jp-d { height: 64px; vertical-align: bottom; padding: 4px 2px; }
+.jp-table th.jp-d span, .jp-table th.jp-sum span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.jp-table td.jp-sum { color: #12284a; font-family: inherit; font-size: 15px; background: #f1f3f9; }
+.jp-table tr.jp-gone td.jp-name { color: #7d8aa8; }
+.jp-note { margin-top: 10px; font-size: 13px; }
+@media print { .jp-sheet { border: 0; padding: 0; } .jp-table td.jp-name, .jp-table th.jp-name { position: static; } }
