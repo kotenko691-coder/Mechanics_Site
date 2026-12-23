@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Зусилля в стержнях ферми | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Ферма: зусилля в стержнях</h1>
+        <p>Реакції та зусилля для статично визначних і невизначних ферм</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<h3>Швидко створити ферму з паралельними поясами</h3><div class="field"><label for="gn">Кількість панелей</label><input type="number" id="gn" value="4" step="1" min="1"> </div><div class="field"><label for="ga">Довжина панелі a</label><input type="number" id="ga" value="3" step="any"> м</div><div class="field"><label for="gh">Висота h</label><input type="number" id="gh" value="3" step="any"> м</div><div class="calc-actions"><button type="button" class="btn-add" id="gen">Створити ферму</button><button type="button" class="btn-add" id="clr">Очистити все</button></div><h3>Вузли</h3>
+<div id="eN"></div>
+<p class="hint">Координати x, y у метрах.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addN">+ Вузол</button></div><h3>Стержні</h3>
+<div id="eM"></div>
+<div class="calc-actions"><button type="button" class="btn-add" id="addM">+ Стержень</button></div><h3>Опори</h3>
+<div id="eS"></div>
+<div class="calc-actions"><button type="button" class="btn-add" id="addS">+ Опора</button></div><h3>Навантаження у вузлах</h3>
+<div id="eL"></div>
+<p class="hint">Fx додатна вправо, Fy додатна вниз. Жорсткість EA однакова для всіх стержнів.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">Цифри на стержнях - номери стержнів, біля вузлів - назви вузлів.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var T={nodes:[],mem:[],sup:[],ld:[]};
+function setT(o){T.nodes.length=0;T.mem.length=0;T.sup.length=0;T.ld.length=0;[].push.apply(T.nodes,o.nodes);[].push.apply(T.mem,o.mem);[].push.apply(T.sup,o.sup);[].push.apply(T.ld,o.ld);}
+function gen(n,a,h){var o={nodes:[],mem:[],sup:[],ld:[]},i;for(i=0;i<=n;i++)o.nodes.push({nm:String(i+1),x:a*i,y:0});for(i=0;i<=n;i++)o.nodes.push({nm:String(n+i+2),x:a*i,y:h});
+ for(i=0;i<n;i++){o.mem.push({a:i,b:i+1});o.mem.push({a:n+1+i,b:n+2+i});}for(i=0;i<=n;i++)o.mem.push({a:i,b:n+1+i});
+ for(i=0;i<n;i++){if(i<n/2)o.mem.push({a:i,b:n+2+i});else o.mem.push({a:n+1+i,b:i+1});}
+ o.sup=[{n:0,ty:'pin'},{n:n,ty:'ry'}];for(i=1;i<n;i++)o.ld.push({n:n+1+i,fx:0,fy:10});return o;}
+function nOpts(){return T.nodes.map(function(p,k){return [k,p.nm];});}
+var edN=BMU.editor({box:'eN',add:'addN',rows:T.nodes,cols:[{f:'nm',type:'text',label:'назва',w:56},{f:'x',label:'x, м'},{f:'y',label:'y, м'}],numbered:false,
+ make:function(){var p=T.nodes[T.nodes.length-1];return {nm:String(T.nodes.length+1),x:p?p.x+3:0,y:p?p.y:0};},
+ onDel:function(i){T.nodes.splice(i,1);[[T.mem,['a','b']],[T.sup,['n']],[T.ld,['n']]].forEach(function(q){var arr=q[0],f=q[1];for(var k=arr.length-1;k>=0;k--){var o=arr[k];if(f.some(function(ff){return o[ff]===i;}))arr.splice(k,1);else f.forEach(function(ff){if(o[ff]>i)o[ff]--;});}});rer();},onChange:upd});
+var edM=BMU.editor({box:'eM',add:'addM',rows:T.mem,numSel:['a','b'],cols:[{f:'a',type:'sel',opts:nOpts},{f:'b',type:'sel',label:'–',opts:nOpts}],make:function(){return T.nodes.length>1?{a:0,b:1}:null;},onChange:upd});
+var edS=BMU.editor({box:'eS',add:'addS',rows:T.sup,numSel:['n'],numbered:false,cols:[{f:'n',type:'sel',label:'вузол',opts:nOpts},{f:'ty',type:'sel',opts:[['pin','шарнірно-нерухома'],['ry','рухома (реакція вертикальна)'],['rx','рухома (реакція горизонтальна)']]}],make:function(){return T.nodes.length?{n:0,ty:'ry'}:null;},onChange:upd});
+var edL=BMU.editor({box:'eL',add:'addL',rows:T.ld,numSel:['n'],numbered:false,cols:[{f:'n',type:'sel',label:'вузол',opts:nOpts},{f:'fx',label:'Fx, кН'},{f:'fy',label:'Fy, кН'}],make:function(){return T.nodes.length?{n:0,fx:0,fy:10}:null;},onChange:upd});
+function rer(){edN.render();edM.render();edS.render();edL.render();}
+BMU.$('gen').addEventListener('click',function(){var n=Math.max(1,Math.min(12,Math.round(BMU.val('gn',4))));setT(gen(n,Math.max(0.1,BMU.val('ga',3)),Math.max(0.1,BMU.val('gh',3))));rer();upd();});
+BMU.$('clr').addEventListener('click',function(){setT({nodes:[],mem:[],sup:[],ld:[]});rer();upd();});
+function upd(){var nd=T.nodes;
+ var sc={members:[],nodes:nd.map(function(p){return [+p.x||0,+p.y||0];}),sup:[],F:[],txt:[]};
+ T.mem.forEach(function(m,q){var a=nd[m.a],b=nd[m.b];if(!a||!b)return;sc.members.push({x1:+a.x,y1:+a.y,x2:+b.x,y2:+b.y,w:4,col:'#4a5568'});sc.txt.push({x:(+a.x+ +b.x)/2,y:(+a.y+ +b.y)/2,t:String(q+1),font:'bold 11px Arial',col:'#556580'});});
+ nd.forEach(function(p){sc.txt.push({x:+p.x,y:+p.y,t:p.nm,dx:10,dy:-8,al:'left'});});
+ T.sup.forEach(function(s){var p=nd[s.n];if(p)sc.sup.push({x:+p.x,y:+p.y,ty:s.ty==='pin'?'pin':s.ty==='ry'?'roll':'rollx'});});
+ T.ld.forEach(function(d){var p=nd[d.n];if(!p)return;var fx=parseFloat(d.fx)||0,fy=parseFloat(d.fy)||0;if(fy)sc.F.push({x:+p.x,y:+p.y,dx:0,dy:fy>0?-1:1,t:'F = '+fm(Math.abs(fy),2)});if(fx)sc.F.push({x:+p.x,y:+p.y,dx:fx>0?1:-1,dy:0,t:'Fx = '+fm(Math.abs(fx),2)});});
+ BMU.scene(BMU.$('cv'),sc);
+ var o={nodes:nd.map(function(p){return {nm:p.nm,x:parseFloat(p.x)||0,y:parseFloat(p.y)||0};}),mem:T.mem,sup:T.sup,ld:T.ld},r=BMC.truss(o);
+ if(r.err){BMU.error('res',r.err);return;}
+ var it=[{n:'Ступінь статичної невизначності m + r − 2n',v:fm(r.deg,0),s:r.deg===0?'ферма статично визначна':'ферма статично невизначна, зайвих зв\u2019язків '+r.deg}];
+ r.R.forEach(function(q){it.push({n:(q.d==='x'?'H':'V')+'<sub>'+BMU.esc(q.nm)+'</sub>',v:U(Math.abs(q.v),'кН'),s:Math.abs(q.v)<1e-9?'':(q.d==='x'?dH(q.v):dV(q.v))});});
+ BMU.stats('res',it);
+ var t='<table class="res"><tr><th>Стержень</th><th>Вузли</th><th>N, кН</th><th>Стан</th></tr>';
+ r.mem.forEach(function(m,q){var N=r.N[q],z=Math.abs(N)<1e-6;t+='<tr><td>'+(q+1)+'</td><td>'+BMU.esc(nd[m.a].nm)+' – '+BMU.esc(nd[m.b].nm)+'</td><td>'+fm(z?0:N)+'</td><td>'+(z?'нульовий':N>0?'розтяг':'стиск')+'</td></tr>';});
+ BMU.$('res').insertAdjacentHTML('beforeend',t+'</table>');}
+BMU.$('eN').addEventListener('change',function(e){if(e.target.type==='text'){edM.render();edS.render();edL.render();}});
+(function(){var xy=[[0,0],[4,0],[8,0],[0,3],[4,3],[8,3]],mb=[[0,1],[1,2],[3,4],[4,5],[0,3],[1,4],[2,5],[3,1],[4,2],[0,4]];
+ setT({nodes:xy.map(function(p,k){return {nm:String(k+1),x:p[0],y:p[1]};}),mem:mb.map(function(m){return {a:m[0],b:m[1]};}),sup:[{n:0,ty:'pin'},{n:2,ty:'ry'}],ld:[{n:3,fx:0,fy:60},{n:4,fx:0,fy:40}]});rer();})();
+upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тришарнірна арка | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Тришарнірна арка</h1>
+        <p>Реакції, розпір і зусилля в перерізі параболічної арки</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="l">Проліт l</label><input type="number" id="l" value="12" step="any"> м</div><div class="field"><label for="f">Стріла підйому f</label><input type="number" id="f" value="4" step="any"> м</div><div class="field"><label for="xk">Переріз K, абсциса x</label><input type="number" id="xk" value="8" step="any"> м</div><h3>Навантаження</h3>
+<div id="loads"></div>
+<p class="hint">Вісь арки - парабола y = 4f·x·(l − x)/l², шарнір C посередині. Відстані x - від опори A по горизонталі. Знак «+»: вертикальні сили й q вниз, горизонтальні вправо, момент за годинниковою стрілкою.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Додати навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">A і B - шарнірно-нерухомі опори, C - ключовий шарнір, K - переріз, для якого шукаємо зусилля.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var LD=[{ty:'U',a:0,b:6,v:2},{ty:'V',a:9,b:9,v:16}];
+
+BMU.editor({box:'loads',add:'addL',rows:LD,cols:[{f:'ty',type:'sel',opts:[['V','вертикальна сила'],['H','горизонтальна сила'],['U','рівномірне q'],['M','момент M']]},{f:'a',label:function(r){return r.ty==='U'?'від x, м':'x, м';}},{f:'b',label:'до x, м',show:function(r){return r.ty==='U';}},{f:'v',label:vlab}],make:function(){return {ty:'V',a:BMU.val('l',12)/2,b:BMU.val('l',12)/2,v:10};},onChange:upd});
+function archScene(l,f,xk,hinge){var y=function(x){return 4*f*x*(l-x)/(l*l);},pts=[],i;for(i=0;i<=60;i++){var xx=l*i/60;pts.push([xx,y(xx)]);}
+ var sc={poly:[{pts:pts}],sup:[{x:0,y:0,ty:'pin'},{x:l,y:0,ty:'pin'}],hinges:hinge?[[l/2,f]]:[],nodes:[[xk,y(xk)]],
+  txt:[{x:0,y:0,t:'A',dx:-22,dy:4},{x:l,y:0,t:'B',dx:22,dy:4},{x:xk,y:y(xk),t:'K',dx:xk<l/2?-14:14,dy:-8,col:'#6b46c1'}].concat(hinge?[{x:l/2,y:f,t:'C',dy:24}]:[]),
+  dims:[{x1:0,y1:0,x2:l,y2:0,t:'l = '+fm(l,2)+' м',off:52},{x1:0,y1:0,x2:0,y2:f,t:'f = '+fm(f,2)+' м',off:-40}],U:[]};
+ BMU.beamLoads(sc,LD.filter(function(d){return d.ty!=='U';}),function(d){var a=Math.min(l,Math.max(0,parseFloat(d.a)||0));return {a:[a,y(a)],dir:d.ty==='H'?[1,0]:[0,-1]};});
+ LD.forEach(function(d){if(d.ty!=='U')return;var v=parseFloat(d.v);if(!v)return;var a=Math.min(l,Math.max(0,parseFloat(d.a)||0)),b=Math.min(l,Math.max(0,parseFloat(d.b)||0));if(Math.abs(b-a)<1e-9)return;
+  var n=8,k;for(k=0;k<n;k++){var x1=a+(b-a)*k/n,x2=a+(b-a)*(k+1)/n;sc.U.push({x1:x1,y1:f*1.25,x2:x2,y2:f*1.25,dx:0,dy:v>0?-1:1,t:''});}
+  sc.txt.push({x:(a+b)/2,y:f*1.25,t:'q = '+fm(Math.abs(v),2),dy:-44,col:'#1f6fb2',font:'bold 12px Arial'});});
+ return sc;}
+
+function upd(){var l=Math.max(0.5,BMU.val('l',12)),f=Math.max(0.1,BMU.val('f',4)),xk=Math.min(l,Math.max(0,BMU.val('xk',0)));
+ BMU.scene(BMU.$('cv'),archScene(l,f,xk,true));
+ var r=BMC.arch3({l:l,f:f,xk:xk,loads:LD}),R=r.R;
+ BMU.stats('res',[{n:'V<sub>A</sub>',v:U(Math.abs(R.VA),'кН'),s:dV(R.VA)},{n:'V<sub>B</sub>',v:U(Math.abs(R.VB),'кН'),s:dV(R.VB)},
+  {n:'H<sub>A</sub> (розпір)',v:U(Math.abs(R.HA),'кН'),s:dH(R.HA)},{n:'H<sub>B</sub> (розпір)',v:U(Math.abs(R.HB),'кН'),s:dH(R.HB)},
+  {n:'Переріз K: висота y',v:U(r.y,'м')},{n:'Переріз K: кут φ',v:U(r.phi,'°',1)},
+  {n:'M<sub>K</sub>',v:U(r.M,'кН·м'),s:'«+» розтягнуті нижні волокна'},{n:'Q<sub>K</sub>',v:U(r.Q,'кН')},{n:'N<sub>K</sub>',v:U(r.N,'кН'),s:r.N<0?'стиск':r.N>0?'розтяг':''}]);}
+BMU.bind(['l','f','xk'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

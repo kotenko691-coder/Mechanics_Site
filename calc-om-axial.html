@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: розтяг і стиск ступінчастого стержня | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Розтяг і стиск стержня</h1>
+        <p>Поздовжні сили, напруження, міцність і зміна довжини ступінчастого стержня</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+
+                <h3>1. Матеріал</h3>
+                <div class="field">
+                    <label for="E">Модуль пружності E:</label>
+                    <input type="number" id="E" value="200000" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="sigAdm">Допустиме напруження [σ]:</label>
+                    <input type="number" id="sigAdm" value="160" step="any" oninput="calculate()"> МПа
+                </div>
+
+                <h3>2. Ділянки стержня</h3>
+                <p class="hint">Ділянки рахуються від вільного кінця до закріплення. Сила F прикладена на початку ділянки (з боку вільного кінця). Якщо в цьому місці сили немає, поставте 0.</p>
+                <div id="rows"></div>
+
+                <div class="calc-actions">
+                    <button class="btn" onclick="addRow()">+ Додати ділянку</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Схема стержня</h2>
+                <canvas id="canvas" class="om-canvas" width="460" height="260"></canvas>
+                <p class="hint">Товщина ділянок на схемі показана умовно.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        function renumber() {
+            document.querySelectorAll('#rows .row-box').forEach(function (row, i) {
+                row.querySelector('.row-name').textContent = (i + 1) + '.';
+                row.querySelector('.f-name').innerHTML = 'F<sub>' + (i + 1) + '</sub>:';
+            });
+        }
+
+        function addRow(l, A, F, dir) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length >= 5) return;
+            var div = document.createElement('div');
+            div.className = 'row-box';
+            div.innerHTML =
+                '<span class="row-name"></span>' +
+                '<label>l:</label><input type="number" class="r-l" value="' + (l === undefined ? 100 : l) + '" step="any" oninput="calculate()"> мм ' +
+                '<label>A:</label><input type="number" class="r-a" value="' + (A === undefined ? 200 : A) + '" step="any" oninput="calculate()"> мм² ' +
+                '<label class="f-name"></label><input type="number" class="r-f" value="' + (F === undefined ? 0 : F) + '" step="any" oninput="calculate()"> кН ' +
+                '<select class="r-dir" onchange="calculate()">' +
+                    '<option value="1">від закріплення</option>' +
+                    '<option value="-1">до закріплення</option>' +
+                '</select>' +
+                '<button class="btn-del" title="Видалити ділянку" onclick="delRow(this)">✕</button>';
+            rows.appendChild(div);
+            if (dir === -1) div.querySelector('.r-dir').value = '-1';
+            renumber();
+            calculate();
+        }
+
+        function delRow(btn) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length <= 1) return;
+            btn.closest('.row-box').remove();
+            renumber();
+            calculate();
+        }
+
+        function readRows() {
+            var out = [];
+            document.querySelectorAll('#rows .row-box').forEach(function (row) {
+                out.push({
+                    l: OM.num(row.querySelector('.r-l')),
+                    A: OM.num(row.querySelector('.r-a')),
+                    F: (OM.num(row.querySelector('.r-f')) || 0) * parseFloat(row.querySelector('.r-dir').value)
+                });
+            });
+            return out;
+        }
+
+        function calculate() {
+            var res = document.getElementById('results');
+            var E = OM.num('E'), sAdm = OM.num('sigAdm');
+            var rows = readRows();
+            if (!(E > 0)) { res.innerHTML = OM.error('Вкажіть модуль пружності E більше нуля.'); return; }
+            for (var i = 0; i < rows.length; i++) {
+                if (!(rows[i].l > 0) || !(rows[i].A > 0)) {
+                    res.innerHTML = OM.error('Довжина l і площа A кожної ділянки мають бути більше нуля.');
+                    draw(rows);
+                    return;
+                }
+            }
+
+            // Метод перерізів: N на ділянці = сума сил між вільним кінцем і перерізом.
+            var N = 0, dlSum = 0, sMax = 0, iMax = 0, table = '';
+            rows.forEach(function (r, k) {
+                N += r.F;
+                r.N = N;
+                r.sig = N * 1000 / r.A;                 // МПа
+                r.dl = N * 1000 * r.l / (E * r.A);      // мм
+                dlSum += r.dl;
+                if (Math.abs(r.sig) > Math.abs(sMax)) { sMax = r.sig; iMax = k; }
+                var kind = Math.abs(N) < 1e-9 ? 'немає' : (N > 0 ? 'розтяг' : 'стиск');
+                table += '<tr><td>' + (k + 1) + '</td><td>' + OM.fmt(N) + '</td><td>' + kind +
+                         '</td><td>' + OM.fmt(r.sig, 1) + '</td><td>' + OM.fmt(r.dl, 4) + '</td></tr>';
+            });
+
+            var html = '<div class="stats">';
+            html += OM.stat('Найбільше напруження |σ|<sub>max</sub> (ділянка ' + (iMax + 1) + ')', OM.fmt(Math.abs(sMax), 1) + ' <small>МПа</small>');
+            html += OM.stat('Повна зміна довжини Δl', OM.fmt(dlSum, 4) + ' <small>мм</small>');
+            html += '</div>';
+            html += '<table class="res-table"><tr><th>Ділянка</th><th>N, кН</th><th>Деформація</th><th>σ, МПа</th><th>Δl, мм</th></tr>' + table + '</table>';
+
+            if (sAdm > 0) {
+                var ok = Math.abs(sMax) <= sAdm + 1e-9;
+                html += '<div class="verdict ' + (ok ? 'ok' : 'bad') + '">' +
+                        OM.fmt(Math.abs(sMax), 1) + (ok ? ' ≤ ' : ' > ') + OM.fmt(sAdm, 1) + ' МПа: ' +
+                        (ok ? 'міцність стержня забезпечена.' : 'міцність стержня не забезпечена.') + '</div>';
+            }
+            var dlText = Math.abs(dlSum) < 1e-9 ? 'довжина стержня не змінюється.' :
+                         (dlSum > 0 ? 'стержень видовжується.' : 'стержень скорочується.');
+            html += '<div class="verdict ok">Δl = ' + OM.fmt(dlSum, 4) + ' мм: ' + dlText + '</div>';
+            res.innerHTML = html;
+            draw(rows);
+        }
+
+        function draw(rows) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            var xWall = c.width - 40, xFree = 70, yMid = 120;
+            var total = 0, aMax = 0;
+            rows.forEach(function (r) { total += (r.l > 0 ? r.l : 0); aMax = Math.max(aMax, r.A > 0 ? r.A : 0); });
+            if (total <= 0 || aMax <= 0) return;
+            var sx = (xWall - xFree) / total;
+
+            OM.wall(ctx, xWall, yMid - 60, yMid + 60, 1);
+
+            // Ділянки: 1-ша біля вільного кінця (ліворуч).
+            var x = xFree;
+            rows.forEach(function (r, k) {
+                var w = (r.l > 0 ? r.l : 0) * sx;
+                var h = 16 + 50 * Math.sqrt((r.A > 0 ? r.A : 0) / aMax);
+                ctx.fillStyle = '#dfe7f2';
+                ctx.strokeStyle = '#12284a';
+                ctx.lineWidth = 2;
+                ctx.fillRect(x, yMid - h / 2, w, h);
+                ctx.strokeRect(x, yMid - h / 2, w, h);
+                ctx.fillStyle = '#12284a';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText((k + 1) + '', x + w / 2, yMid + 4);
+                ctx.font = '11px Arial';
+                ctx.fillText('l=' + r.l, x + w / 2, yMid + 80);
+                ctx.fillText('A=' + r.A, x + w / 2, yMid + 95);
+                r.x0 = x;
+                x += w;
+            });
+
+            // Сили на початку ділянок.
+            rows.forEach(function (r, k) {
+                if (!r.F) return;
+                var len = 38, y = yMid - 2;
+                var x0 = r.x0;
+                if (r.F > 0) OM.arrow(ctx, x0, y, x0 - len, y, '#e74c3c', 9, 2.5);
+                else OM.arrow(ctx, x0 - len, y, x0, y, '#e74c3c', 9, 2.5);
+                ctx.fillStyle = '#c0392b';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('F' + (k + 1) + '=' + Math.abs(r.F), x0 - len / 2, yMid - 48 - (k % 2) * 14);
+            });
+            ctx.textAlign = 'left';
+        }
+
+        // Початковий приклад: двоступінчастий стержень із трьома ділянками.
+        addRow(80, 250, 16, 1);
+        addRow(50, 250, 0, 1);
+        addRow(110, 180, 22, -1);
+        OM.navScroll();
+    </script>
+</body>
+</html>

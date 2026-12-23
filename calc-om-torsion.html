@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: кручення вала | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Кручення вала</h1>
+        <p>Крутні моменти, діаметр з умов міцності і жорсткості, напруження і кути закручування</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+
+                <h3>1. Матеріал і вимоги</h3>
+                <div class="field">
+                    <label for="tauAdm">Допустиме напруження [τ<sub>к</sub>]:</label>
+                    <input type="number" id="tauAdm" value="70" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="G">Модуль зсуву G:</label>
+                    <input type="number" id="G" value="80000" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="phiAdm">Допустимий кут [φ<sub>0</sub>]:</label>
+                    <input type="number" id="phiAdm" value="" placeholder="не задано" step="any" oninput="calculate()"> град/м
+                </div>
+                <div class="field">
+                    <label for="dOwn">Свій діаметр d (для перевірки):</label>
+                    <input type="number" id="dOwn" value="" placeholder="підібрати" step="any" oninput="calculate()"> мм
+                </div>
+
+                <h3>2. Ділянки вала</h3>
+                <p class="hint">Ділянки рахуються від вільного кінця до закріплення. Момент T прикладений на початку ділянки (з боку вільного кінця). Напрямок дивимось з боку вільного кінця.</p>
+                <div class="field">
+                    <label for="unit">Одиниці моментів:</label>
+                    <select id="unit" onchange="calculate()">
+                        <option value="1000000">кН·м</option>
+                        <option value="1000">Н·м</option>
+                    </select>
+                </div>
+                <div id="rows"></div>
+                <div class="calc-actions">
+                    <button class="btn" onclick="addRow()">+ Додати ділянку</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Схема вала</h2>
+                <canvas id="canvas" class="om-canvas" width="460" height="240"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        function renumber() {
+            document.querySelectorAll('#rows .row-box').forEach(function (row, i) {
+                row.querySelector('.row-name').textContent = (i + 1) + '.';
+                row.querySelector('.t-name').innerHTML = 'T<sub>' + (i + 1) + '</sub>:';
+            });
+        }
+
+        function addRow(T, dir, l) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length >= 5) return;
+            var div = document.createElement('div');
+            div.className = 'row-box';
+            div.innerHTML =
+                '<span class="row-name"></span>' +
+                '<label class="t-name"></label><input type="number" class="r-t" value="' + (T === undefined ? 1 : T) + '" step="any" oninput="calculate()">' +
+                '<select class="r-dir" onchange="calculate()"><option value="1">за годинниковою</option><option value="-1">проти годинникової</option></select>' +
+                '<label>l:</label><input type="number" class="r-l" value="' + (l === undefined ? 0.3 : l) + '" step="any" oninput="calculate()"> м' +
+                '<button class="btn-del" title="Видалити ділянку" onclick="delRow(this)">✕</button>';
+            rows.appendChild(div);
+            if (dir === -1) div.querySelector('.r-dir').value = '-1';
+            renumber();
+            calculate();
+        }
+
+        function delRow(btn) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length <= 1) return;
+            btn.closest('.row-box').remove();
+            renumber();
+            calculate();
+        }
+
+        function calculate() {
+            var res = document.getElementById('results');
+            var unit = parseFloat(document.getElementById('unit').value);   // у Н·мм
+            var uName = unit === 1000 ? 'Н·м' : 'кН·м';
+            var tA = OM.num('tauAdm'), G = OM.num('G'), phiA = OM.num('phiAdm'), dOwn = OM.num('dOwn');
+            var rows = [];
+            document.querySelectorAll('#rows .row-box').forEach(function (row) {
+                rows.push({
+                    T: (OM.num(row.querySelector('.r-t')) || 0) * parseFloat(row.querySelector('.r-dir').value),
+                    l: OM.num(row.querySelector('.r-l'))
+                });
+            });
+            draw(rows, uName);
+            for (var i = 0; i < rows.length; i++) {
+                if (!(rows[i].l > 0)) { res.innerHTML = OM.error('Довжина кожної ділянки має бути більше нуля.'); return; }
+            }
+            if (!(G > 0)) { res.innerHTML = OM.error('Вкажіть модуль зсуву G більше нуля.'); return; }
+
+            var M = 0, Mmax = 0;
+            rows.forEach(function (r) { M += r.T; r.M = M; Mmax = Math.max(Mmax, Math.abs(M)); });
+            var MmaxNmm = Mmax * unit;
+
+            var dStr = NaN, dStf = NaN;
+            if (tA > 0 && Mmax > 0) dStr = Math.cbrt(16 * MmaxNmm / (Math.PI * tA));
+            if (phiA > 0 && Mmax > 0) {
+                var theta = phiA * Math.PI / 180 / 1000;    // рад/мм
+                dStf = Math.pow(32 * MmaxNmm / (Math.PI * G * theta), 0.25);
+            }
+            var dCalc = Math.max(isFinite(dStr) ? dStr : 0, isFinite(dStf) ? dStf : 0);
+            var dAcc = dCalc > 0 ? OM.roundUpEvenOr5(dCalc) : NaN;
+            var d = dOwn > 0 ? dOwn : dAcc;
+
+            var html = '<div class="stats">';
+            html += OM.stat('Найбільший крутний момент |M<sub>кр</sub>|<sub>max</sub>', OM.fmt(Mmax, 3) + ' <small>' + uName + '</small>');
+            if (isFinite(dStr)) html += OM.stat('d з умови міцності', OM.fmt(dStr, 1) + ' <small>мм</small>');
+            if (isFinite(dStf)) html += OM.stat('d з умови жорсткості', OM.fmt(dStf, 1) + ' <small>мм</small>');
+            if (isFinite(dAcc)) html += OM.stat(dOwn > 0 ? 'Потрібний діаметр d (округлено)' : 'Прийнятий діаметр d', dAcc + ' <small>мм</small>');
+            var tau = NaN, phiSum = 0, theta0 = 0;
+            if (d > 0) {
+                var Wp = Math.PI * Math.pow(d, 3) / 16, Ip = Math.PI * Math.pow(d, 4) / 32;
+                tau = MmaxNmm / Wp;
+                rows.forEach(function (r) {
+                    r.phi = r.M * unit * r.l * 1000 / (G * Ip) * 180 / Math.PI;   // градуси
+                    phiSum += r.phi;
+                });
+                theta0 = MmaxNmm / (G * Ip) * 1000 * 180 / Math.PI;               // град/м
+                html += OM.stat('τ<sub>max</sub> при d = ' + OM.fmt(d, d % 1 ? 1 : 0) + ' мм', OM.fmt(tau, 1) + ' <small>МПа</small>');
+                html += OM.stat('Повний кут закручування φ', OM.fmt(phiSum, 3) + ' <small>град</small>');
+                html += OM.stat('Найбільший відносний кут φ<sub>0</sub>', OM.fmt(theta0, 3) + ' <small>град/м</small>');
+            }
+            html += '</div>';
+
+            var tbl = '<table class="res-table"><tr><th>Ділянка</th><th>M<sub>кр</sub>, ' + uName + '</th>' + (d > 0 ? '<th>φ, град</th>' : '') + '</tr>';
+            rows.forEach(function (r, k) {
+                tbl += '<tr><td>' + (k + 1) + '</td><td>' + OM.fmt(r.M, 3) + '</td>' + (d > 0 ? '<td>' + OM.fmt(r.phi, 3) + '</td>' : '') + '</tr>';
+            });
+            html += tbl + '</table>';
+            if (isFinite(dAcc) && !(dOwn > 0)) html += '<p class="hint">Діаметр округлено до найближчого більшого цілого числа, парного або кратного п\'яти.</p>';
+
+            if (dOwn > 0) {
+                if (tA > 0) {
+                    var okT = tau <= tA + 1e-9;
+                    html += '<div class="verdict ' + (okT ? 'ok' : 'bad') + '">Міцність: ' + OM.fmt(tau, 1) + (okT ? ' ≤ ' : ' > ') + OM.fmt(tA, 1) + ' МПа, ' + (okT ? 'забезпечена.' : 'не забезпечена.') + '</div>';
+                }
+                if (phiA > 0) {
+                    var okF = theta0 <= phiA + 1e-9;
+                    html += '<div class="verdict ' + (okF ? 'ok' : 'bad') + '">Жорсткість: ' + OM.fmt(theta0, 3) + (okF ? ' ≤ ' : ' > ') + OM.fmt(phiA, 3) + ' град/м, ' + (okF ? 'забезпечена.' : 'не забезпечена.') + '</div>';
+                }
+            }
+            if (Mmax === 0) html = OM.error('Усі моменти дорівнюють нулю: вал не скручується.');
+            res.innerHTML = html;
+        }
+
+        function draw(rows, uName) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            var xWall = c.width - 40, xFree = 50, y = 110, h = 34;
+            var total = 0;
+            rows.forEach(function (r) { total += r.l > 0 ? r.l : 0; });
+            if (total <= 0) return;
+            var sx = (xWall - xFree) / total;
+            OM.wall(ctx, xWall, y - 50, y + 50, 1);
+            ctx.fillStyle = '#dfe7f2'; ctx.strokeStyle = '#12284a'; ctx.lineWidth = 2;
+            ctx.fillRect(xFree, y - h / 2, xWall - xFree, h);
+            ctx.strokeRect(xFree, y - h / 2, xWall - xFree, h);
+            var x = xFree;
+            rows.forEach(function (r, k) {
+                var w = (r.l > 0 ? r.l : 0) * sx;
+                // Момент: дуга навколо вала в перерізі початку ділянки.
+                if (r.T) {
+                    ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.ellipse(x, y, 10, 30, 0, -Math.PI / 2, Math.PI / 2, r.T < 0); ctx.stroke();
+                    var yEnd = y + 30;
+                    OM.arrow(ctx, x + (r.T > 0 ? 3 : -3), yEnd - 1, x + (r.T > 0 ? -3 : 3), yEnd + 1, '#e74c3c', 9, 2.5);
+                    ctx.fillStyle = '#c0392b'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+                    ctx.fillText('T' + (k + 1) + '=' + Math.abs(r.T), x, y - 40 - (k % 2) * 14);
+                }
+                ctx.strokeStyle = '#12284a'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(x, y - h / 2); ctx.lineTo(x, y + h / 2); ctx.stroke();
+                ctx.fillStyle = '#12284a'; ctx.font = '11px Arial'; ctx.textAlign = 'center';
+                ctx.fillText((k + 1) + ': l=' + r.l + ' м', x + w / 2, y + 70);
+                x += w;
+            });
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#556580'; ctx.font = '11px Arial';
+            ctx.fillText('Моменти в ' + uName, 10, c.height - 10);
+        }
+
+        // Початковий приклад з методички: T1 = 2, T2 = 1, T3 = 7 кН·м.
+        addRow(2, 1, 0.4);
+        addRow(1, 1, 0.3);
+        addRow(7, -1, 0.2);
+        OM.navScroll();
+    </script>
+</body>
+</html>

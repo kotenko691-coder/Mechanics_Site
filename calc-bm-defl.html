@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Переміщення в балці | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Прогин і кут повороту балки</h1>
+        <p>Переміщення в перерізі за формулою Мора</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="scheme">Схема балки</label><select id="scheme"><option value="simple">на двох опорах</option><option value="cant">консоль (защемлення зліва)</option></select></div><div class="field"><label for="l">Довжина l</label><input type="number" id="l" value="6" step="any"> м</div><div class="field"><label for="EI">Жорсткість EI</label><input type="number" id="EI" value="20000" step="any"> кН·м²</div><div class="field"><label for="xk">Переріз K, відстань від лівого кінця</label><input type="number" id="xk" value="3" step="any"> м</div><h3>Навантаження</h3>
+<div id="loads"></div>
+<p class="hint">Сила F і q додатні вниз, момент M додатний за годинниковою стрілкою. Відстані - від лівого кінця. Враховано лише згин.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Додати навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">K - переріз, у якому шукаємо прогин і кут повороту.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var LD=[{ty:'U',a:0,b:6,v:10}];
+BMU.editor({box:'loads',add:'addL',rows:LD,cols:[{f:'ty',type:'sel',opts:[['F','сила F'],['U','рівномірне q'],['M','момент M']]},{f:'a',label:function(r){return r.ty==='U'?'від x, м':'x, м';}},{f:'b',label:'до x, м',show:function(r){return r.ty==='U';}},{f:'v',label:vlab}],make:function(){return {ty:'F',a:BMU.val('l',6)/2,b:0,v:10};},onChange:upd});
+function upd(){var s=BMU.$('scheme').value,l=Math.max(0.1,BMU.val('l',6)),xk=Math.min(l,Math.max(0,BMU.val('xk',l/2))),EI=BMU.val('EI',20000);
+ var sc={members:[{x1:0,y1:0,x2:l,y2:0}],sup:s==='cant'?[{x:0,y:0,ty:'fix',dir:'left'}]:[{x:0,y:0,ty:'pin'},{x:l,y:0,ty:'roll'}],nodes:[[xk,0]],
+  txt:[{x:xk,y:0,t:'K',dy:-12,col:'#6b46c1'}],dims:[{x1:0,y1:0,x2:l,y2:0,t:'l = '+fm(l,2)+' м',off:62}]};
+ BMU.beamLoads(sc,LD,function(d){return {a:[parseFloat(d.a)||0,0],b:[parseFloat(d.b)||0,0],dir:[0,-1]};});
+ BMU.scene(BMU.$('cv'),sc);
+ if(!(EI>0)){BMU.error('res','Жорсткість EI має бути більшою за нуль.');return;}
+ var r=BMC.defl({scheme:s,l:l,EI:EI,xk:xk,loads:LD});
+ BMU.stats('res',[{n:'Прогин у перерізі K',v:U(Math.abs(r.y*1000),'мм',3),s:Math.abs(r.y)<1e-12?'':(r.y>0?'вниз':'вгору')},
+  {n:'Кут повороту в перерізі K',v:U(Math.abs(r.th),'рад',5),s:Math.abs(r.th)<1e-12?'':(r.th>0?'за годинниковою стрілкою':'проти годинникової стрілки')+', '+fm(Math.abs(r.th)*180/Math.PI,3)+'°'}]);}
+BMU.bind(['scheme','l','EI','xk'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

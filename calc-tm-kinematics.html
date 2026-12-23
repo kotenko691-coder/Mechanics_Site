@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор кінематики | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Розкладка калькулятора та поля вводу (як у калькуляторі збіжної системи сил).
+           Кольори й шрифти беруться зі змінних сайту. */
+        [hidden] { display: none !important; }
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 25px;
+            align-items: start;
+            margin-bottom: 25px;
+        }
+        .calc-grid .card { margin-bottom: 0; }
+        .field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .field label { width: 190px; font-weight: 600; color: var(--ink); }
+        input[type="number"], select {
+            padding: 7px 8px;
+            border: 2px solid var(--line);
+            border-radius: 3px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-size: 15px;
+        }
+        input[type="number"] { width: 90px; }
+        input[type="number"]:focus, select:focus { border-color: var(--ink); outline: none; }
+        .card h3 { color: var(--ink); font-size: 18px; margin: 20px 0 12px; }
+        .row {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 8px;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--amber);
+            border-radius: 3px;
+            padding: 8px 10px;
+        }
+        .row label { font-weight: 600; color: var(--ink); }
+        .row input[type="number"] { width: 75px; }
+        .btn-del {
+            margin-left: auto;
+            background: #ffffff; color: #b42318;
+            border: 1px solid #e3b5b0; border-radius: 3px;
+            padding: 4px 10px; font-weight: 700; cursor: pointer;
+        }
+        .btn-del:hover { background: #fdecea; }
+        .calc-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .calc-actions .btn { width: 100%; }
+        canvas.scheme {
+            display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto;
+            background: #ffffff; border: 1px solid var(--line); border-radius: 3px;
+        }
+        .legend { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 14px; margin-top: 12px; font-size: 13px; color: var(--steel); }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .box { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+        .hint { font-size: 14px; color: var(--steel); margin: 6px 0 12px; }
+        .calc-error {
+            background: #fdecea; border-left: 6px solid #b42318; border-radius: var(--radius);
+            color: #7a1b13; font-weight: 600; padding: 12px 16px;
+        }
+        .stats small { display: block; font-size: 13px; color: var(--steel); margin-top: 2px; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Кінематика</h1>
+        <p>Рух точки та обертання тіла навколо нерухомої осі</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>1. Рівнозмінний прямолінійний рух точки</h2>
+                <div class="field">
+                    <label for="v0">Початкова швидкість v<sub>0</sub>:</label>
+                    <input type="number" id="v0" value="2" step="any" oninput="calc1()"> м/с
+                </div>
+                <div class="field">
+                    <label for="a">Прискорення a<sub>τ</sub>:</label>
+                    <input type="number" id="a" value="0.5" step="any" oninput="calc1()"> м/с²
+                </div>
+                <div class="field">
+                    <label for="t">Час t:</label>
+                    <input type="number" id="t" value="10" step="any" min="0" oninput="calc1()"> с
+                </div>
+                <p class="hint">Для гальмування вводьте прискорення зі знаком мінус. Для рівномірного руху a<sub>τ</sub> = 0.</p>
+                <div id="res1"></div>
+            </div>
+
+            <div class="card">
+                <h2>2. Криволінійний рух точки</h2>
+                <div class="field">
+                    <label for="cv">Швидкість v:</label>
+                    <input type="number" id="cv" value="10" step="any" oninput="calc3()"> м/с
+                </div>
+                <div class="field">
+                    <label for="rho">Радіус кривизни ρ:</label>
+                    <input type="number" id="rho" value="50" step="any" min="0" oninput="calc3()"> м
+                </div>
+                <div class="field">
+                    <label for="cat">Дотичне прискорення a<sub>τ</sub>:</label>
+                    <input type="number" id="cat" value="1.5" step="any" oninput="calc3()"> м/с²
+                </div>
+                <div id="res3"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>3. Обертання тіла навколо нерухомої осі</h2>
+            <div class="calc-grid">
+                <div>
+                    <div class="field">
+                        <label for="given">Що задано:</label>
+                        <select id="given" onchange="calc2()">
+                            <option value="n">Частота обертання n</option>
+                            <option value="w">Кутова швидкість ω</option>
+                        </select>
+                    </div>
+                    <div class="field" id="f-n">
+                        <label for="n">Частота n:</label>
+                        <input type="number" id="n" value="300" step="any" oninput="calc2()"> об/хв
+                    </div>
+                    <div class="field" id="f-w" hidden>
+                        <label for="w">Кутова швидкість ω:</label>
+                        <input type="number" id="w" value="31.4" step="any" oninput="calc2()"> рад/с
+                    </div>
+                    <div class="field">
+                        <label for="eps">Кутове прискорення ε:</label>
+                        <input type="number" id="eps" value="0" step="any" oninput="calc2()"> рад/с²
+                    </div>
+                    <div class="field">
+                        <label for="R">Відстань від осі R:</label>
+                        <input type="number" id="R" value="0.5" step="any" min="0" oninput="calc2()"> м
+                    </div>
+                </div>
+                <div id="res2"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script>
+        // Спільні дрібниці для калькулятора.
+        function num(id) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
+        function sub(n) { return String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d] || d).join(''); }
+        function toRad(deg) { return deg * Math.PI / 180; }
+        function toDeg(rad) { return rad * 180 / Math.PI; }
+        function fmt(x, d) { d = d === undefined ? 2 : d; const r = Number(x.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); }
+        function stat(name, value, note, cls) {
+            return `<div${cls ? ` class="${cls}"` : ''}><span>${name}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+        }
+        function arrow(ctx, x1, y1, x2, y2, color, head, width) {
+            head = head || 9;
+            const a = Math.atan2(y2 - y1, x2 - x1);
+            ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 2.5;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - head * Math.cos(a - Math.PI / 6), y2 - head * Math.sin(a - Math.PI / 6));
+            ctx.lineTo(x2 - head * Math.cos(a + Math.PI / 6), y2 - head * Math.sin(a + Math.PI / 6));
+            ctx.fill();
+        }
+    </script>
+    <script>
+        function calc1() {
+            const v0 = num('v0'), a = num('a'), t = num('t');
+            const box = document.getElementById('res1');
+            if (t < 0) { box.innerHTML = '<p class="calc-error">Час не може бути від\'ємним.</p>'; return; }
+            const v = v0 + a * t, s = v0 * t + a * t * t / 2;
+            box.innerHTML = `<div class="stats">${stat('Швидкість v у момент t', fmt(v) + ' м/с', fmt(v * 3.6, 1) + ' км/год')}${stat('Пройдений шлях s', fmt(s) + ' м')}</div>`;
+        }
+        function calc2() {
+            const byN = document.getElementById('given').value === 'n';
+            document.getElementById('f-n').hidden = !byN;
+            document.getElementById('f-w').hidden = byN;
+            const w = byN ? Math.PI * num('n') / 30 : num('w');
+            const eps = num('eps'), R = num('R');
+            const v = w * R, at = eps * R, an = w * w * R, a = Math.hypot(at, an);
+            const parts = [];
+            if (byN) parts.push(stat('Кутова швидкість ω', fmt(w) + ' рад/с'));
+            else parts.push(stat('Частота обертання n', fmt(w * 30 / Math.PI, 1) + ' об/хв'));
+            parts.push(stat('Швидкість точки v', fmt(v) + ' м/с'));
+            parts.push(stat('Дотичне прискорення a<sub>τ</sub>', fmt(at) + ' м/с²'));
+            parts.push(stat('Нормальне прискорення a<sub>n</sub>', fmt(an) + ' м/с²'));
+            parts.push(stat('Повне прискорення a', fmt(a) + ' м/с²'));
+            document.getElementById('res2').innerHTML = `<div class="stats">${parts.join('')}</div>`;
+        }
+        function calc3() {
+            const v = num('cv'), rho = num('rho'), at = num('cat');
+            const box = document.getElementById('res3');
+            if (rho <= 0) { box.innerHTML = '<p class="calc-error">Радіус кривизни має бути більшим за нуль. На прямій ділянці a<sub>n</sub> = 0.</p>'; return; }
+            const an = v * v / rho, a = Math.hypot(at, an);
+            box.innerHTML = `<div class="stats">${stat('Нормальне прискорення a<sub>n</sub>', fmt(an) + ' м/с²')}${stat('Повне прискорення a', fmt(a) + ' м/с²')}</div>`;
+        }
+        calc1(); calc2(); calc3();
+    </script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

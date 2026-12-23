@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: стійкість стиснутого стрижня | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Стійкість стиснутого стрижня</h1>
+        <p>Гнучкість, критична сила за Ейлером або Ясинським, запас стійкості</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+
+                <h3>1. Стрижень</h3>
+                <div class="field">
+                    <label for="l">Довжина l:</label>
+                    <input type="number" id="l" value="2" step="any" oninput="calculate()"> м
+                </div>
+                <div class="field">
+                    <label for="mu">Закріплення кінців:</label>
+                    <select id="mu" onchange="calculate()">
+                        <option value="1">обидва шарнірні (μ = 1)</option>
+                        <option value="2">один защемлений, другий вільний (μ = 2)</option>
+                        <option value="0.7">один защемлений, другий шарнірний (μ = 0,7)</option>
+                        <option value="0.5">обидва защемлені (μ = 0,5)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="F">Стискаюча сила F:</label>
+                    <input type="number" id="F" value="100" step="any" oninput="calculate()"> кН
+                </div>
+
+                <h3>2. Переріз</h3>
+                <div class="field">
+                    <label for="shape">Форма перерізу:</label>
+                    <select id="shape" onchange="shapeChanged()">
+                        <option value="circ">круг</option>
+                        <option value="ring">кільце (труба)</option>
+                        <option value="rect">прямокутник</option>
+                    </select>
+                </div>
+                <div class="field" id="f-p1">
+                    <label for="p1" id="l-p1">Діаметр d:</label>
+                    <input type="number" id="p1" value="50" step="any" oninput="calculate()"> мм
+                </div>
+                <div class="field" id="f-p2" style="display:none">
+                    <label for="p2" id="l-p2">Внутрішній діаметр d₀:</label>
+                    <input type="number" id="p2" value="40" step="any" oninput="calculate()"> мм
+                </div>
+
+                <h3>3. Матеріал</h3>
+                <div class="field">
+                    <label for="mat">Матеріал:</label>
+                    <select id="mat" onchange="matChanged()">
+                        <option value="steel">сталь Ст3</option>
+                        <option value="iron">чавун</option>
+                        <option value="wood">дерево (сосна)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="E">Модуль пружності E:</label>
+                    <input type="number" id="E" value="200000" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="nAdm">Допустимий запас [n<sub>ст</sub>]:</label>
+                    <input type="number" id="nAdm" value="2" step="any" oninput="calculate()">
+                </div>
+                <p class="hint" id="mat-hint"></p>
+            </div>
+
+            <div class="card">
+                <h2>Схема стрижня</h2>
+                <canvas id="canvas" class="om-canvas" width="300" height="360" style="max-width:300px"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        // λгр: гранична гнучкість (з неї діє формула Ейлера);
+        // λ0: нижче цієї гнучкості стрижень рахують на простий стиск;
+        // Ясинський: σкр = a − b·λ + c·λ² (МПа).
+        var MATS = {
+            steel: { E: 200000, n: 2,   lim: 100, l0: 40, a: 310, b: 1.14, c: 0,     s0: 240, text: 'Сталь Ст3: λгр = 100, при λ < 40 стрижень рахують на простий стиск (σкр = σт = 240 МПа), при 40 ≤ λ < 100 за Ясинським: σкр = 310 − 1,14λ.' },
+            iron:  { E: 120000, n: 5,   lim: 80,  l0: 0,  a: 776, b: 12,   c: 0.053, s0: 0,   text: 'Чавун: λгр = 80, при λ < 80 за Ясинським: σкр = 776 − 12λ + 0,053λ².' },
+            wood:  { E: 10000,  n: 3,   lim: 110, l0: 0,  a: 29.3, b: 0.194, c: 0,   s0: 0,   text: 'Сосна: λгр = 110, при λ < 110 за Ясинським: σкр = 29,3 − 0,194λ.' }
+        };
+
+        function shapeChanged() {
+            var s = document.getElementById('shape').value;
+            var l1 = document.getElementById('l-p1'), l2 = document.getElementById('l-p2'), f2 = document.getElementById('f-p2');
+            if (s === 'circ') { l1.textContent = 'Діаметр d:'; f2.style.display = 'none'; }
+            else if (s === 'ring') { l1.textContent = 'Зовнішній діаметр D:'; l2.textContent = 'Внутрішній діаметр d₀:'; f2.style.display = ''; }
+            else { l1.textContent = 'Ширина b:'; l2.textContent = 'Висота h:'; f2.style.display = ''; }
+            calculate();
+        }
+
+        function matChanged() {
+            var m = MATS[document.getElementById('mat').value];
+            document.getElementById('E').value = m.E;
+            document.getElementById('nAdm').value = m.n;
+            calculate();
+        }
+
+        function calculate() {
+            var res = document.getElementById('results');
+            var mat = MATS[document.getElementById('mat').value];
+            document.getElementById('mat-hint').textContent = mat.text;
+            var l = OM.num('l'), mu = parseFloat(document.getElementById('mu').value), F = OM.num('F');
+            var shape = document.getElementById('shape').value, p1 = OM.num('p1'), p2 = OM.num('p2');
+            var E = OM.num('E'), nA = OM.num('nAdm');
+            draw(mu);
+
+            var A, Imin;
+            if (!(p1 > 0) || (shape !== 'circ' && !(p2 > 0))) { res.innerHTML = OM.error('Розміри перерізу мають бути більше нуля.'); return; }
+            if (shape === 'circ') { A = Math.PI * p1 * p1 / 4; Imin = Math.PI * Math.pow(p1, 4) / 64; }
+            else if (shape === 'ring') {
+                if (!(p2 < p1)) { res.innerHTML = OM.error('Внутрішній діаметр має бути менший за зовнішній.'); return; }
+                A = Math.PI * (p1 * p1 - p2 * p2) / 4; Imin = Math.PI * (Math.pow(p1, 4) - Math.pow(p2, 4)) / 64;
+            } else { A = p1 * p2; Imin = Math.min(p1 * Math.pow(p2, 3), p2 * Math.pow(p1, 3)) / 12; }
+            if (!(l > 0) || !(E > 0)) { res.innerHTML = OM.error('Довжина l і модуль E мають бути більше нуля.'); return; }
+
+            var i = Math.sqrt(Imin / A);                // мм
+            var lam = mu * l * 1000 / i;
+            var sig, how;
+            if (lam >= mat.lim) { sig = Math.PI * Math.PI * E / (lam * lam); how = 'формула Ейлера (λ ≥ ' + mat.lim + ')'; }
+            else if (mat.l0 > 0 && lam < mat.l0) { sig = mat.s0; how = 'простий стиск (λ < ' + mat.l0 + '), σкр = σт'; }
+            else { sig = mat.a - mat.b * lam + mat.c * lam * lam; how = 'формула Ясинського (λ < ' + mat.lim + ')'; }
+            var Fcr = sig * A / 1000;                   // кН
+
+            var html = '<div class="stats">';
+            html += OM.stat('Площа перерізу A', OM.fmt(A / 100, 2) + ' <small>см²</small>');
+            html += OM.stat('Найменший момент інерції I<sub>min</sub>', OM.fmt(Imin / 10000, 2) + ' <small>см⁴</small>');
+            html += OM.stat('Найменший радіус інерції i<sub>min</sub>', OM.fmt(i / 10, 2) + ' <small>см</small>');
+            html += OM.stat('Гнучкість λ', OM.fmt(lam, 1));
+            html += OM.stat('Критичне напруження σ<sub>кр</sub>', OM.fmt(sig, 1) + ' <small>МПа</small>');
+            html += OM.stat('Критична сила F<sub>кр</sub>', OM.fmt(Fcr, 1) + ' <small>кН</small>');
+            if (nA > 0) html += OM.stat('Допустима сила [F] = F<sub>кр</sub> / [n<sub>ст</sub>]', OM.fmt(Fcr / nA, 1) + ' <small>кН</small>');
+            var n = NaN;
+            if (F > 0) { n = Fcr / F; html += OM.stat('Запас стійкості n<sub>ст</sub>', OM.fmt(n, 2)); }
+            html += '</div>';
+            html += '<p class="hint">Розраховано за: ' + how + '.</p>';
+            if (F > 0 && nA > 0) {
+                var ok = n >= nA - 1e-9;
+                html += '<div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + OM.fmt(n, 2) + (ok ? ' ≥ ' : ' < ') + OM.fmt(nA, 2) + ': ' + (ok ? 'стійкість стрижня забезпечена.' : 'стійкість стрижня не забезпечена.') + '</div>';
+            }
+            res.innerHTML = html;
+        }
+
+        function draw(mu) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            var x = c.width / 2, yTop = 70, yBot = 310;
+
+            function hinge(y, up) {
+                ctx.strokeStyle = '#12284a'; ctx.lineWidth = 2;
+                var s = up ? -1 : 1;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 12, y + s * 20); ctx.lineTo(x + 12, y + s * 20); ctx.closePath(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x - 18, y + s * 20); ctx.lineTo(x + 18, y + s * 20); ctx.stroke();
+                for (var k = -16; k <= 12; k += 7) { ctx.beginPath(); ctx.moveTo(x + k, y + s * 20); ctx.lineTo(x + k + 6, y + s * 27); ctx.stroke(); }
+            }
+            function fixed(y, up) {
+                var s = up ? -1 : 1;
+                ctx.strokeStyle = '#12284a'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.lineTo(x + 22, y); ctx.stroke();
+                ctx.lineWidth = 1.5;
+                for (var k = -20; k <= 16; k += 7) { ctx.beginPath(); ctx.moveTo(x + k, y); ctx.lineTo(x + k + 7, y + s * 9); ctx.stroke(); }
+            }
+
+            // Стрижень.
+            ctx.strokeStyle = '#12284a'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+
+            // Форма втрати стійкості (пунктир).
+            ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            for (var t = 0; t <= 1.0001; t += 0.02) {
+                var y = yBot - t * (yBot - yTop), w;
+                if (mu === 1) w = Math.sin(Math.PI * t);
+                else if (mu === 2) w = 1 - Math.cos(Math.PI * t / 2);
+                else if (mu === 0.5) w = (1 - Math.cos(2 * Math.PI * t)) / 2;
+                else w = 0.8 * (1 - Math.cos(Math.PI * t)) * Math.sin(Math.PI * t);
+                var px = x + 35 * w;
+                if (t === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+            }
+            ctx.stroke(); ctx.setLineDash([]);
+
+            // Опори.
+            if (mu === 1) { hinge(yBot, false); hinge(yTop, true); }
+            else if (mu === 2) { fixed(yBot, false); }
+            else if (mu === 0.5) { fixed(yBot, false); fixed(yTop, true); }
+            else { fixed(yBot, false); hinge(yTop, true); }
+
+            // Сила.
+            OM.arrow(ctx, x, yTop - 55, x, yTop - (mu === 2 ? 2 : 24), '#e74c3c', 10, 3);
+            ctx.fillStyle = '#c0392b'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'left';
+            ctx.fillText('F', x + 8, yTop - 40);
+            ctx.fillStyle = '#556580'; ctx.font = '12px Arial';
+            ctx.fillText('l', x - 40, (yTop + yBot) / 2);
+            ctx.fillText('μ = ' + String(mu).replace('.', ','), 10, c.height - 10);
+        }
+
+        calculate();
+        OM.navScroll();
+    </script>
+</body>
+</html>

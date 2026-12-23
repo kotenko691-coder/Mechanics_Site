@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: згин двоопорної балки | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Згин двоопорної балки</h1>
+        <p>Реакції опор, найбільші поперечна сила і згинальний момент, підбір перерізу з умови міцності</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+
+                <h3>1. Балка</h3>
+                <div class="field">
+                    <label for="L">Довжина балки L:</label>
+                    <input type="number" id="L" value="4" step="any" oninput="calculate()"> м
+                </div>
+                <div class="field">
+                    <label for="xA">Опора A (нерухома) на x:</label>
+                    <input type="number" id="xA" value="0" step="any" oninput="calculate()"> м
+                </div>
+                <div class="field">
+                    <label for="xB">Опора B (рухома) на x:</label>
+                    <input type="number" id="xB" value="4" step="any" oninput="calculate()"> м
+                </div>
+                <p class="hint">Відстані x відкладаються від лівого кінця балки. Опори можна ставити не на кінцях, тоді в балки будуть консолі.</p>
+
+                <h3>2. Навантаження</h3>
+                <div id="rows"></div>
+                <div class="calc-actions">
+                    <button class="btn" onclick="addRow('F')">+ Сила F</button>
+                    <button class="btn" onclick="addRow('q')">+ Навантаження q</button>
+                    <button class="btn" onclick="addRow('M')">+ Момент M</button>
+                </div>
+
+                <h3>3. Підбір перерізу</h3>
+                <div class="field">
+                    <label for="sigAdm">Допустиме напруження [σ]:</label>
+                    <input type="number" id="sigAdm" value="160" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="ratio">Для прямокутника h / b:</label>
+                    <input type="number" id="ratio" value="2" step="any" oninput="calculate()">
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Схема балки</h2>
+                <canvas id="canvas" class="om-canvas" width="520" height="280"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        // Двотаври за ГОСТ 8239-89: номер і момент опору Wx, см³.
+        var IBEAMS = [[10, 39.7], [12, 58.4], [14, 81.7], [16, 109], [18, 143], [20, 184], [22, 232], [24, 289],
+                      [27, 371], [30, 472], [33, 597], [36, 743], [40, 953], [45, 1231], [50, 1589], [55, 2035], [60, 2560]];
+
+        function addRow(kind, v, a, b, dir) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length >= 8) return;
+            var div = document.createElement('div');
+            div.className = 'row-box';
+            div.dataset.kind = kind;
+            var html;
+            if (kind === 'F') {
+                html = '<span class="row-name">F</span><input type="number" class="r-v" value="' + (v === undefined ? 10 : v) + '" step="any" oninput="calculate()"> кН' +
+                       '<select class="r-dir" onchange="calculate()"><option value="1">вниз</option><option value="-1">вгору</option></select>' +
+                       '<label>x:</label><input type="number" class="r-a" value="' + (a === undefined ? 2 : a) + '" step="any" oninput="calculate()"> м';
+            } else if (kind === 'q') {
+                html = '<span class="row-name">q</span><input type="number" class="r-v" value="' + (v === undefined ? 5 : v) + '" step="any" oninput="calculate()"> кН/м' +
+                       '<select class="r-dir" onchange="calculate()"><option value="1">вниз</option><option value="-1">вгору</option></select>' +
+                       '<label>від x:</label><input type="number" class="r-a" value="' + (a === undefined ? 0 : a) + '" step="any" oninput="calculate()">' +
+                       '<label>до x:</label><input type="number" class="r-b" value="' + (b === undefined ? 2 : b) + '" step="any" oninput="calculate()"> м';
+            } else {
+                html = '<span class="row-name">M</span><input type="number" class="r-v" value="' + (v === undefined ? 5 : v) + '" step="any" oninput="calculate()"> кН·м' +
+                       '<select class="r-dir" onchange="calculate()"><option value="1">за годинниковою</option><option value="-1">проти годинникової</option></select>' +
+                       '<label>x:</label><input type="number" class="r-a" value="' + (a === undefined ? 1 : a) + '" step="any" oninput="calculate()"> м';
+            }
+            div.innerHTML = html + '<button class="btn-del" title="Видалити" onclick="delRow(this)">✕</button>';
+            rows.appendChild(div);
+            if (dir === -1) div.querySelector('.r-dir').value = '-1';
+            calculate();
+        }
+
+        function delRow(btn) {
+            btn.closest('.row-box').remove();
+            calculate();
+        }
+
+        function readLoads() {
+            var out = [];
+            document.querySelectorAll('#rows .row-box').forEach(function (row) {
+                var k = row.dataset.kind;
+                var o = { k: k, v: (OM.num(row.querySelector('.r-v')) || 0) * parseFloat(row.querySelector('.r-dir').value), a: OM.num(row.querySelector('.r-a')) };
+                if (k === 'q') {
+                    o.b = OM.num(row.querySelector('.r-b'));
+                    if (o.a > o.b) { var t = o.a; o.a = o.b; o.b = t; }
+                }
+                out.push(o);
+            });
+            return out;
+        }
+
+        // Q і M у перерізі x за силами зліва від перерізу.
+        // Сили вниз додатні у вхідних даних; реакції вгору додатні.
+        // right = true: границя справа від точки (сила в точці x уже врахована).
+        function QM(x, loads, R, right) {
+            var Q = 0, M = 0;
+            function left(p) { return right ? p <= x + 1e-12 : p < x - 1e-12; }
+            R.forEach(function (r) { if (left(r.x)) { Q += r.v; M += r.v * (x - r.x); } });
+            loads.forEach(function (L) {
+                if (L.k === 'F' && left(L.a)) { Q -= L.v; M -= L.v * (x - L.a); }
+                else if (L.k === 'M' && left(L.a)) { M += L.v; }          // за годинниковою зліва: додатний момент
+                else if (L.k === 'q' && x > L.a) {
+                    var e = Math.min(x, L.b), len = e - L.a;
+                    if (len > 0) { Q -= L.v * len; M -= L.v * len * (x - (L.a + len / 2)); }
+                }
+            });
+            return { Q: Q, M: M };
+        }
+
+        function calculate() {
+            var res = document.getElementById('results');
+            var Lb = OM.num('L'), xA = OM.num('xA'), xB = OM.num('xB');
+            var loads = readLoads();
+            draw(Lb, xA, xB, loads);
+            if (!(Lb > 0)) { res.innerHTML = OM.error('Вкажіть довжину балки L більше нуля.'); return; }
+            if (!(xA >= 0 && xA <= Lb && xB >= 0 && xB <= Lb)) { res.innerHTML = OM.error('Опори мають бути в межах балки (від 0 до L).'); return; }
+            if (Math.abs(xB - xA) < 1e-9) { res.innerHTML = OM.error('Опори A і B не можуть стояти в одній точці.'); return; }
+            for (var i = 0; i < loads.length; i++) {
+                var L = loads[i];
+                if (!(L.a >= 0 && L.a <= Lb) || (L.k === 'q' && !(L.b >= 0 && L.b <= Lb))) {
+                    res.innerHTML = OM.error('Усі навантаження мають бути в межах балки (від 0 до L).');
+                    return;
+                }
+            }
+            if (!loads.length) { res.innerHTML = OM.error('Додайте хоча б одне навантаження.'); return; }
+
+            // Реакції з рівнянь рівноваги:
+            // ΣM_A = RB·(xB − xA) − ΣF·(x − xA) − ΣM(за годинниковою) = 0, ΣY: RA + RB = ΣF.
+            var sumF = 0, forceMom = 0, sumMcw = 0;
+            loads.forEach(function (L) {
+                if (L.k === 'F') { sumF += L.v; forceMom += L.v * (L.a - xA); }
+                else if (L.k === 'q') { var P = L.v * (L.b - L.a); sumF += P; forceMom += P * ((L.a + L.b) / 2 - xA); }
+                else sumMcw += L.v;
+            });
+            var RB = (forceMom + sumMcw) / (xB - xA);
+            var RA = sumF - RB;
+            var R = [{ x: xA, v: RA }, { x: xB, v: RB }];
+
+            // Ключові точки та екстремуми.
+            var pts = [0, Lb, xA, xB];
+            loads.forEach(function (L) { pts.push(L.a); if (L.k === 'q') pts.push(L.b); });
+            pts = pts.filter(function (p, i, s) { return s.indexOf(p) === i; }).sort(function (a, b) { return a - b; });
+            var cand = [];
+            pts.forEach(function (p) { cand.push(QM(p, loads, R, false)); cand.push(QM(p, loads, R, true)); cand[cand.length - 1].x = p; cand[cand.length - 2].x = p; });
+            for (var j = 0; j + 1 < pts.length; j++) {
+                var a = pts[j], b = pts[j + 1];
+                if (b - a < 1e-12) continue;
+                var qa = QM(a, loads, R, true).Q, qb = QM(b, loads, R, false).Q;
+                if (qa * qb < 0) {
+                    var x0 = a + qa / (qa - qb) * (b - a);
+                    var r0 = QM(x0, loads, R, true); r0.x = x0; cand.push(r0);
+                }
+            }
+            var Qmax = 0, Mmax = 0, xM = 0;
+            cand.forEach(function (c) {
+                if (Math.abs(c.Q) > Math.abs(Qmax)) Qmax = c.Q;
+                if (Math.abs(c.M) > Math.abs(Mmax) + 1e-12) { Mmax = c.M; xM = c.x; }
+            });
+
+            var html = '<div class="stats">';
+            html += OM.stat('Реакція опори R<sub>A</sub>', OM.fmt(Math.abs(RA), 2) + ' <small>кН ' + (RA >= 0 ? '↑' : '↓') + '</small>');
+            html += OM.stat('Реакція опори R<sub>B</sub>', OM.fmt(Math.abs(RB), 2) + ' <small>кН ' + (RB >= 0 ? '↑' : '↓') + '</small>');
+            html += OM.stat('Найбільша поперечна сила |Q|<sub>max</sub>', OM.fmt(Math.abs(Qmax), 2) + ' <small>кН</small>');
+            html += OM.stat('Найбільший момент |M|<sub>max</sub> (x = ' + OM.fmt(xM, 2) + ' м)', OM.fmt(Math.abs(Mmax), 2) + ' <small>кН·м</small>');
+
+            var sA = OM.num('sigAdm'), k = OM.num('ratio');
+            var Mabs = Math.abs(Mmax) * 1e6;   // Н·мм
+            if (sA > 0 && Mabs > 0) {
+                var W = Mabs / sA;                                  // мм³
+                var Wcm = W / 1000;
+                html += OM.stat('Потрібний момент опору W<sub>x</sub>', OM.fmt(Wcm, 2) + ' <small>см³</small>');
+                var d = OM.roundUpEvenOr5(Math.cbrt(32 * Mabs / (Math.PI * sA)));
+                html += OM.stat('Круглий переріз: діаметр d', d + ' <small>мм</small>');
+                if (k > 0) {
+                    var bb = OM.roundUpEvenOr5(Math.cbrt(6 * W / (k * k)));
+                    var hh = OM.roundUpEvenOr5(k * bb);
+                    html += OM.stat('Прямокутник b × h', bb + ' × ' + hh + ' <small>мм</small>');
+                }
+                var ib = null;
+                for (var n = 0; n < IBEAMS.length; n++) if (IBEAMS[n][1] >= Wcm - 1e-9) { ib = IBEAMS[n]; break; }
+                html += OM.stat('Двотавр (ГОСТ 8239-89)', ib ? '№ ' + ib[0] + ' <small>(W<sub>x</sub> = ' + ib[1] + ' см³)</small>' : '<small>більше № 60</small>');
+            }
+            html += '</div>';
+            html += '<p class="hint">Розміри круга і прямокутника округлено до найближчого більшого цілого числа, парного або кратного п\'яти.</p>';
+            res.innerHTML = html;
+        }
+
+        function draw(Lb, xA, xB, loads) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            if (!(Lb > 0)) return;
+            var pad = 45, sx = (c.width - 2 * pad) / Lb, y = 140;
+            function X(x) { return pad + x * sx; }
+            ctx.strokeStyle = '#12284a'; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(Lb), y); ctx.stroke();
+
+            function support(x, label, roller) {
+                ctx.strokeStyle = '#12284a'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x - 11, y + 22); ctx.lineTo(x + 11, y + 22); ctx.closePath(); ctx.stroke();
+                if (roller) {
+                    ctx.beginPath(); ctx.arc(x - 6, y + 26, 3.5, 0, 2 * Math.PI); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(x + 6, y + 26, 3.5, 0, 2 * Math.PI); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(x - 15, y + 22); ctx.lineTo(x + 15, y + 22); ctx.stroke();
+                }
+                ctx.fillStyle = '#12284a'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
+                ctx.fillText(label, x, y + 46);
+            }
+            if (xA >= 0 && xA <= Lb) support(X(xA), 'A', false);
+            if (xB >= 0 && xB <= Lb) support(X(xB), 'B', true);
+
+            var fi = 0;
+            loads.forEach(function (L) {
+                ctx.textAlign = 'center';
+                if (L.k === 'q' && L.b > L.a && L.v) {
+                    var x1 = X(L.a), x2 = X(L.b), h = 32, down = L.v > 0;
+                    var yy = down ? y - 4 - h : y + 4 + h;
+                    ctx.fillStyle = 'rgba(49,130,206,0.12)';
+                    ctx.fillRect(x1, Math.min(yy, down ? y - 4 : y + 4), x2 - x1, h);
+                    ctx.strokeStyle = '#3182ce'; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke();
+                    for (var xx = x1; xx <= x2 + 0.5; xx += Math.max((x2 - x1) / Math.max(Math.round((x2 - x1) / 16), 1), 8)) {
+                        OM.arrow(ctx, xx, yy, xx, down ? y - 4 : y + 4, '#3182ce', 5, 1.2);
+                    }
+                    ctx.fillStyle = '#2b6cb0'; ctx.font = 'bold 12px Arial';
+                    ctx.fillText('q=' + Math.abs(L.v) + ' кН/м', (x1 + x2) / 2, down ? yy - 6 : yy + 15);
+                } else if (L.k === 'F' && L.v) {
+                    var xf = X(L.a), dn = L.v > 0, off = 60 + (fi % 2) * 18; fi++;
+                    if (dn) OM.arrow(ctx, xf, y - off, xf, y - 4, '#e74c3c', 9, 2.5);
+                    else OM.arrow(ctx, xf, y + off, xf, y + 4, '#e74c3c', 9, 2.5);
+                    ctx.fillStyle = '#c0392b'; ctx.font = 'bold 12px Arial';
+                    ctx.fillText('F=' + Math.abs(L.v) + ' кН', xf, dn ? y - off - 6 : y + off + 14);
+                } else if (L.k === 'M' && L.v) {
+                    var xm = X(L.a), cw = L.v > 0;
+                    ctx.strokeStyle = '#805ad5'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(xm, y, 20, Math.PI * 1.05, Math.PI * 1.95, false); ctx.stroke();
+                    if (cw) OM.arrow(ctx, xm + 14, y - 15, xm + 19, y - 6, '#805ad5', 8, 2.5);
+                    else OM.arrow(ctx, xm - 14, y - 15, xm - 19, y - 6, '#805ad5', 8, 2.5);
+                    ctx.fillStyle = '#6b46c1'; ctx.font = 'bold 12px Arial';
+                    ctx.fillText('M=' + Math.abs(L.v) + ' кН·м', xm, y - 28);
+                }
+            });
+
+            // Розміри.
+            ctx.strokeStyle = '#8a96a8'; ctx.lineWidth = 1; ctx.fillStyle = '#556580'; ctx.font = '11px Arial'; ctx.textAlign = 'center';
+            var yd = y + 80;
+            ctx.beginPath(); ctx.moveTo(X(0), yd); ctx.lineTo(X(Lb), yd); ctx.stroke();
+            [0, Lb].forEach(function (p) { ctx.beginPath(); ctx.moveTo(X(p), yd - 5); ctx.lineTo(X(p), yd + 5); ctx.stroke(); });
+            ctx.fillText('L = ' + Lb + ' м', X(Lb / 2), yd + 16);
+            ctx.textAlign = 'left';
+        }
+
+        // Початковий приклад: проста балка з розподіленим навантаженням і силою.
+        addRow('q', 3, 0, 2, 1);
+        addRow('F', 4, 3, 0, 1);
+        OM.navScroll();
+    </script>
+</body>
+</html>

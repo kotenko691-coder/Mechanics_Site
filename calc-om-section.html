@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: геометричні характеристики перерізу | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Геометричні характеристики перерізу</h1>
+        <p>Площа, центр ваги, моменти інерції, моменти опору, радіуси інерції складеного перерізу</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+                <p class="hint">Переріз складається з простих фігур. Для кожної фігури вкажіть розміри та положення лівого нижнього кута прямокутника, в який вона вписана (x, y від початку координат). Виріз (отвір) віднімається від перерізу. Усі розміри в сантиметрах.</p>
+                <div id="rows"></div>
+                <div class="calc-actions">
+                    <button class="btn" onclick="addRow()">+ Додати фігуру</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Схема перерізу</h2>
+                <canvas id="canvas" class="om-canvas" width="460" height="400"></canvas>
+                <p class="hint">Червоні лінії: центральні осі x<sub>c</sub> і y<sub>c</sub>, що проходять через центр ваги C.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        var TYPES = {
+            rect:  { name: 'Прямокутник', p: ['b', 'h'] },
+            circ:  { name: 'Круг', p: ['d'] },
+            semi:  { name: 'Півкруг (основа внизу)', p: ['d'] },
+            triL:  { name: 'Прямокутний трикутник, прямий кут унизу ліворуч', p: ['b', 'h'] },
+            triR:  { name: 'Прямокутний трикутник, прямий кут унизу праворуч', p: ['b', 'h'] }
+        };
+
+        function typeOptions(sel) {
+            var s = '';
+            for (var t in TYPES) s += '<option value="' + t + '"' + (t === sel ? ' selected' : '') + '>' + TYPES[t].name + '</option>';
+            return s;
+        }
+
+        function setLabels(row) {
+            var t = row.querySelector('.r-type').value;
+            var p = TYPES[t].p;
+            row.querySelector('.l1').textContent = p[0] + ':';
+            var has2 = p.length > 1;
+            row.querySelector('.l2').style.display = has2 ? '' : 'none';
+            row.querySelector('.r-p2').style.display = has2 ? '' : 'none';
+            row.querySelector('.u2').style.display = has2 ? '' : 'none';
+        }
+
+        function renumber() {
+            document.querySelectorAll('#rows .row-box').forEach(function (row, i) {
+                row.querySelector('.row-name').textContent = (i + 1) + '.';
+            });
+        }
+
+        function addRow(type, p1, p2, x, y, minus) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length >= 6) return;
+            var div = document.createElement('div');
+            div.className = 'row-box';
+            div.innerHTML =
+                '<span class="row-name"></span>' +
+                '<select class="r-type" onchange="setLabels(this.closest(\'.row-box\')); calculate()">' + typeOptions(type || 'rect') + '</select>' +
+                '<select class="r-sign" onchange="calculate()"><option value="1">додати</option><option value="-1">виріз</option></select>' +
+                '<label class="l1"></label><input type="number" class="r-p1" value="' + (p1 === undefined ? 10 : p1) + '" step="any" oninput="calculate()"> ' +
+                '<label class="l2"></label><input type="number" class="r-p2" value="' + (p2 === undefined ? 2 : p2) + '" step="any" oninput="calculate()"><span class="u2"></span> ' +
+                '<label>x:</label><input type="number" class="r-x" value="' + (x || 0) + '" step="any" oninput="calculate()"> ' +
+                '<label>y:</label><input type="number" class="r-y" value="' + (y || 0) + '" step="any" oninput="calculate()"> см' +
+                '<button class="btn-del" title="Видалити фігуру" onclick="delRow(this)">✕</button>';
+            rows.appendChild(div);
+            if (minus) div.querySelector('.r-sign').value = '-1';
+            setLabels(div);
+            renumber();
+            calculate();
+        }
+
+        function delRow(btn) {
+            var rows = document.getElementById('rows');
+            if (rows.children.length <= 1) return;
+            btn.closest('.row-box').remove();
+            renumber();
+            calculate();
+        }
+
+        // Власні характеристики фігури: площа, центр ваги (від лівого нижнього кута),
+        // центральні моменти інерції Ix, Iy, Ixy, розміри описаного прямокутника.
+        function figure(t, p1, p2) {
+            var r, A, cx, cy, Ix, Iy, Ixy = 0, w, h;
+            if (t === 'rect') {
+                w = p1; h = p2; A = w * h; cx = w / 2; cy = h / 2;
+                Ix = w * h * h * h / 12; Iy = h * w * w * w / 12;
+            } else if (t === 'circ') {
+                w = h = p1; r = p1 / 2; A = Math.PI * r * r; cx = cy = r;
+                Ix = Iy = Math.PI * Math.pow(p1, 4) / 64;
+            } else if (t === 'semi') {
+                r = p1 / 2; w = p1; h = r; A = Math.PI * r * r / 2; cx = r; cy = 4 * r / (3 * Math.PI);
+                Ix = (Math.PI / 8 - 8 / (9 * Math.PI)) * Math.pow(r, 4); Iy = Math.PI * Math.pow(r, 4) / 8;
+            } else {
+                w = p1; h = p2; A = w * h / 2;
+                cx = (t === 'triL') ? w / 3 : 2 * w / 3; cy = h / 3;
+                Ix = w * h * h * h / 36; Iy = h * w * w * w / 36;
+                Ixy = (t === 'triL' ? -1 : 1) * w * w * h * h / 72;
+            }
+            return { A: A, cx: cx, cy: cy, Ix: Ix, Iy: Iy, Ixy: Ixy, w: w, h: h };
+        }
+
+        function readRows() {
+            var out = [];
+            document.querySelectorAll('#rows .row-box').forEach(function (row) {
+                var t = row.querySelector('.r-type').value;
+                out.push({
+                    t: t,
+                    sign: parseFloat(row.querySelector('.r-sign').value),
+                    p1: OM.num(row.querySelector('.r-p1')),
+                    p2: TYPES[t].p.length > 1 ? OM.num(row.querySelector('.r-p2')) : 0,
+                    x: OM.num(row.querySelector('.r-x')) || 0,
+                    y: OM.num(row.querySelector('.r-y')) || 0
+                });
+            });
+            return out;
+        }
+
+        function calculate() {
+            var res = document.getElementById('results');
+            var rows = readRows();
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                if (!(r.p1 > 0) || (TYPES[r.t].p.length > 1 && !(r.p2 > 0))) {
+                    res.innerHTML = OM.error('Розміри кожної фігури мають бути більше нуля.');
+                    draw(null, null);
+                    return;
+                }
+                r.f = figure(r.t, r.p1, r.p2);
+                r.X = r.x + r.f.cx; r.Y = r.y + r.f.cy;
+            }
+            var A = 0, Sx = 0, Sy = 0;
+            rows.forEach(function (r) { var a = r.sign * r.f.A; A += a; Sx += a * r.Y; Sy += a * r.X; });
+            if (!(A > 1e-9)) {
+                res.innerHTML = OM.error('Площа перерізу вийшла нульовою або від\'ємною. Перевірте вирізи.');
+                draw(rows, null);
+                return;
+            }
+            var xc = Sy / A, yc = Sx / A;
+            var Ix = 0, Iy = 0, Ixy = 0;
+            var xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+            rows.forEach(function (r) {
+                var a = r.f.A, dx = r.X - xc, dy = r.Y - yc;
+                Ix += r.sign * (r.f.Ix + a * dy * dy);
+                Iy += r.sign * (r.f.Iy + a * dx * dx);
+                Ixy += r.sign * (r.f.Ixy + a * dx * dy);
+                if (r.sign > 0) {
+                    xmin = Math.min(xmin, r.x); xmax = Math.max(xmax, r.x + r.f.w);
+                    ymin = Math.min(ymin, r.y); ymax = Math.max(ymax, r.y + r.f.h);
+                }
+            });
+            var ex = Math.max(ymax - yc, yc - ymin), ey = Math.max(xmax - xc, xc - xmin);
+            var Wx = Ix / ex, Wy = Iy / ey;
+            var ix = Math.sqrt(Math.max(Ix, 0) / A), iy = Math.sqrt(Math.max(Iy, 0) / A);
+            var mid = (Ix + Iy) / 2, rad = Math.sqrt(Math.pow((Ix - Iy) / 2, 2) + Ixy * Ixy);
+            var Imax = mid + rad, Imin = mid - rad;
+
+            var html = '<div class="stats">';
+            html += OM.stat('Площа A', OM.fmt(A, 2) + ' <small>см²</small>');
+            html += OM.stat('Центр ваги x<sub>c</sub>', OM.fmt(xc, 2) + ' <small>см</small>');
+            html += OM.stat('Центр ваги y<sub>c</sub>', OM.fmt(yc, 2) + ' <small>см</small>');
+            html += OM.stat('Момент інерції I<sub>xc</sub>', OM.fmt(Ix, 2) + ' <small>см⁴</small>');
+            html += OM.stat('Момент інерції I<sub>yc</sub>', OM.fmt(Iy, 2) + ' <small>см⁴</small>');
+            html += OM.stat('Полярний момент інерції I<sub>ρ</sub>', OM.fmt(Ix + Iy, 2) + ' <small>см⁴</small>');
+            html += OM.stat('Момент опору W<sub>x</sub>', OM.fmt(Wx, 2) + ' <small>см³</small>');
+            html += OM.stat('Момент опору W<sub>y</sub>', OM.fmt(Wy, 2) + ' <small>см³</small>');
+            html += OM.stat('Радіус інерції i<sub>x</sub>', OM.fmt(ix, 2) + ' <small>см</small>');
+            html += OM.stat('Радіус інерції i<sub>y</sub>', OM.fmt(iy, 2) + ' <small>см</small>');
+            if (Math.abs(Ixy) > 1e-6 * Math.max(Ix, Iy, 1)) {
+                html += OM.stat('Відцентровий момент I<sub>xy</sub>', OM.fmt(Ixy, 2) + ' <small>см⁴</small>');
+                html += OM.stat('Головні моменти I<sub>max</sub> / I<sub>min</sub>', OM.fmt(Imax, 1) + ' / ' + OM.fmt(Imin, 1) + ' <small>см⁴</small>');
+            }
+            html += '</div>';
+            html += '<p class="hint">Моменти опору W<sub>x</sub>, W<sub>y</sub> рахуються до найвіддаленішої точки перерізу від центральної осі.</p>';
+            res.innerHTML = html;
+            draw(rows, { xc: xc, yc: yc });
+        }
+
+        function draw(rows, c0) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            if (!rows) return;
+            var xmin = 0, xmax = 0, ymin = 0, ymax = 0;
+            rows.forEach(function (r) {
+                if (!r.f) return;
+                xmin = Math.min(xmin, r.x); xmax = Math.max(xmax, r.x + r.f.w);
+                ymin = Math.min(ymin, r.y); ymax = Math.max(ymax, r.y + r.f.h);
+            });
+            var pad = 40, W = c.width - 2 * pad, H = c.height - 2 * pad;
+            var sc = Math.min(W / Math.max(xmax - xmin, 1e-6), H / Math.max(ymax - ymin, 1e-6));
+            var ox = pad + (W - (xmax - xmin) * sc) / 2 - xmin * sc;
+            var oy = c.height - pad - (H - (ymax - ymin) * sc) / 2 + ymin * sc;
+            function X(x) { return ox + x * sc; }
+            function Y(y) { return oy - y * sc; }
+
+            function path(r) {
+                var f = r.f, x = r.x, y = r.y;
+                ctx.beginPath();
+                if (r.t === 'rect') ctx.rect(X(x), Y(y + f.h), f.w * sc, f.h * sc);
+                else if (r.t === 'circ') ctx.arc(X(x + f.w / 2), Y(y + f.h / 2), f.w / 2 * sc, 0, 2 * Math.PI);
+                else if (r.t === 'semi') { ctx.moveTo(X(x), Y(y)); ctx.arc(X(x + f.w / 2), Y(y), f.w / 2 * sc, Math.PI, 2 * Math.PI); ctx.closePath(); }
+                else if (r.t === 'triL') { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + f.w), Y(y)); ctx.lineTo(X(x), Y(y + f.h)); ctx.closePath(); }
+                else { ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + f.w), Y(y)); ctx.lineTo(X(x + f.w), Y(y + f.h)); ctx.closePath(); }
+            }
+
+            // Осі координат.
+            ctx.strokeStyle = '#b8c2d1'; ctx.lineWidth = 1;
+            OM.arrow(ctx, X(xmin) - 20, Y(0), X(xmax) + 25, Y(0), '#8a96a8', 6, 1);
+            OM.arrow(ctx, X(0), Y(ymin) + 20, X(0), Y(ymax) - 25, '#8a96a8', 6, 1);
+            ctx.fillStyle = '#556580'; ctx.font = '12px Arial';
+            ctx.fillText('x', X(xmax) + 18, Y(0) + 14);
+            ctx.fillText('y', X(0) + 6, Y(ymax) - 18);
+            ctx.fillText('0', X(0) - 12, Y(0) + 14);
+
+            rows.forEach(function (r) {
+                if (!r.f || r.sign < 0) return;
+                path(r); ctx.fillStyle = '#dfe7f2'; ctx.fill();
+                ctx.strokeStyle = '#12284a'; ctx.lineWidth = 2; ctx.stroke();
+            });
+            rows.forEach(function (r) {
+                if (!r.f || r.sign > 0) return;
+                path(r); ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = '#12284a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+            });
+            rows.forEach(function (r, i) {
+                if (!r.f) return;
+                ctx.fillStyle = '#12284a'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+                ctx.fillText(String(i + 1), X(r.X), Y(r.Y) + 4);
+            });
+            ctx.textAlign = 'left';
+
+            if (c0) {
+                ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 4]);
+                ctx.beginPath();
+                ctx.moveTo(X(xmin) - 15, Y(c0.yc)); ctx.lineTo(X(xmax) + 15, Y(c0.yc));
+                ctx.moveTo(X(c0.xc), Y(ymin) + 15); ctx.lineTo(X(c0.xc), Y(ymax) - 15);
+                ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath(); ctx.arc(X(c0.xc), Y(c0.yc), 4, 0, 2 * Math.PI); ctx.fill();
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText('C', X(c0.xc) + 6, Y(c0.yc) - 6);
+                ctx.fillText('xc', X(xmax) + 2, Y(c0.yc) - 5);
+                ctx.fillText('yc', X(c0.xc) + 5, Y(ymax) - 4);
+            }
+        }
+
+        // Початковий приклад: тавровий переріз із двох прямокутників.
+        addRow('rect', 12, 2, 0, 10);
+        addRow('rect', 2, 10, 5, 0);
+        OM.navScroll();
+    </script>
+</body>
+</html>

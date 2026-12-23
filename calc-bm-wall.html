@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Підпірна стіна | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Підпірна стіна</h1>
+        <p>Тиск ґрунту та перевірки стійкості масивної стіни</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="H">Висота стіни H</label><input type="number" id="H" value="3" step="any"> м</div><div class="field"><label for="b">Ширина стіни b</label><input type="number" id="b" value="1.5" step="any"> м</div><div class="field"><label for="gb">Питома вага матеріалу стіни</label><input type="number" id="gb" value="24" step="any"> кН/м³</div><div class="field"><label for="g">Питома вага ґрунту γ</label><input type="number" id="g" value="18" step="any"> кН/м³</div><div class="field"><label for="phi">Кут внутрішнього тертя φ</label><input type="number" id="phi" value="30" step="any"> °</div><div class="field"><label for="mu">Коефіцієнт тертя підошви μ</label><input type="number" id="mu" value="0.5" step="any"> </div><div class="field"><label for="q0">Навантаження на поверхні q₀</label><input type="number" id="q0" value="0" step="any"> кН/м²</div><div class="field"><label for="R">Розрахунковий опір ґрунту R</label><input type="number" id="R" value="250" step="any"> кПа</div><p class="hint">Стіна прямокутна, задня грань вертикальна і гладка, поверхня ґрунту горизонтальна (теорія Ренкіна). Сили на 1 м довжини стіни. Вимоги: k<sub>п</sub> ≥ 1,5, k<sub>з</sub> ≥ 1,3, e ≤ b/6, σ<sub>max</sub> ≤ R.</p>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+function upd(){var o={H:BMU.val('H',3),b:BMU.val('b',1.5),gb:BMU.val('gb',24),g:BMU.val('g',18),phi:BMU.val('phi',30),mu:BMU.val('mu',0.5),q0:BMU.val('q0',0),R:BMU.val('R',0)};
+ if(!(o.H>0&&o.b>0&&o.gb>0)){BMU.error('res','Висота, ширина й питома вага стіни мають бути більшими за нуль.');return;}
+ var r=BMC.wall(o);function ok(f){return f?'умова виконана':'умова не виконана';}
+ BMU.stats('res',[{n:'Коефіцієнт активного тиску K<sub>a</sub>',v:fm(r.Ka,3)},{n:'Тиск ґрунту E',v:U(r.E,'кН/м')},{n:'Вага стіни G',v:U(r.G,'кН/м')},
+  {n:'Запас від перекидання k<sub>п</sub>',v:fm(r.kp,2),s:ok(r.okP),cls:r.okP?'is-ok':'is-bad'},{n:'Запас від зсуву k<sub>з</sub>',v:fm(r.kz,2),s:ok(r.okZ),cls:r.okZ?'is-ok':'is-bad'},
+  {n:'Ексцентриситет e',v:U(r.e,'м',3),s:(r.okE?'e ≤ b/6, ':'e > b/6, ')+ok(r.okE),cls:r.okE?'is-ok':'is-bad'},
+  {n:'σ<sub>max</sub>',v:U(r.smax,'кПа'),s:r.okR===null?'':(r.okR?'σ<sub>max</sub> ≤ R, ':'σ<sub>max</sub> > R, ')+ok(r.okR),cls:r.okR===null?'':(r.okR?'is-ok':'is-bad')},
+  {n:'σ<sub>min</sub>',v:U(r.smin,'кПа'),s:r.smin<-1e-9?'від\u2019ємне: на краю підошви розтяг, ґрунт його не сприймає':''}]);}
+BMU.bind(['H','b','gb','g','phi','mu','q0','R'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

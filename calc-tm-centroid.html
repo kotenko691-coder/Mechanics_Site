@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор центра ваги складеної фігури | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Розкладка калькулятора та поля вводу (як у калькуляторі збіжної системи сил).
+           Кольори й шрифти беруться зі змінних сайту. */
+        [hidden] { display: none !important; }
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 25px;
+            align-items: start;
+            margin-bottom: 25px;
+        }
+        .calc-grid .card { margin-bottom: 0; }
+        .field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .field label { width: 190px; font-weight: 600; color: var(--ink); }
+        input[type="number"], select {
+            padding: 7px 8px;
+            border: 2px solid var(--line);
+            border-radius: 3px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-size: 15px;
+        }
+        input[type="number"] { width: 90px; }
+        input[type="number"]:focus, select:focus { border-color: var(--ink); outline: none; }
+        .card h3 { color: var(--ink); font-size: 18px; margin: 20px 0 12px; }
+        .row {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 8px;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--amber);
+            border-radius: 3px;
+            padding: 8px 10px;
+        }
+        .row label { font-weight: 600; color: var(--ink); }
+        .row input[type="number"] { width: 75px; }
+        .btn-del {
+            margin-left: auto;
+            background: #ffffff; color: #b42318;
+            border: 1px solid #e3b5b0; border-radius: 3px;
+            padding: 4px 10px; font-weight: 700; cursor: pointer;
+        }
+        .btn-del:hover { background: #fdecea; }
+        .calc-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .calc-actions .btn { width: 100%; }
+        canvas.scheme {
+            display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto;
+            background: #ffffff; border: 1px solid var(--line); border-radius: 3px;
+        }
+        .legend { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 14px; margin-top: 12px; font-size: 13px; color: var(--steel); }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .box { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+        .hint { font-size: 14px; color: var(--steel); margin: 6px 0 12px; }
+        .calc-error {
+            background: #fdecea; border-left: 6px solid #b42318; border-radius: var(--radius);
+            color: #7a1b13; font-weight: 600; padding: 12px 16px;
+        }
+        .stats small { display: block; font-size: 13px; color: var(--steel); margin-top: 2px; }
+        .row select { padding: 5px 6px; font-size: 14px; }
+        .row .hole { display: flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); }
+        .shape-help { font-size: 13px; color: var(--steel); margin: 0 0 12px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Центр ваги плоскої фігури</h1>
+        <p>Координати центра ваги фігури, складеної з простих частин (з отворами)</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+                <p class="hint">Розбийте фігуру на прості частини. Осі x і y проведіть через кут фігури. Розміри в сантиметрах. Позначте «отвір», якщо частину треба вирізати.</p>
+                <ul class="shape-help">
+                    <li>Прямокутник: x, y - лівий нижній кут; b - ширина, h - висота.</li>
+                    <li>Прямокутний трикутник: x, y - вершина прямого кута; b - катет уздовж x, h - катет уздовж y (від'ємне значення - в інший бік).</li>
+                    <li>Круг і півкруг: x, y - центр; R - радіус. Півкруг лежить на діаметрі, опуклістю вгору або вниз.</li>
+                </ul>
+                <div id="parts"></div>
+                <div class="calc-actions">
+                    <button class="btn" onclick="addPart()">+ Додати частину</button>
+                    <button class="btn" onclick="calculate()">Розрахувати</button>
+                </div>
+            </div>
+            <div class="card">
+                <h2>Креслення фігури</h2>
+                <canvas id="canvas" class="scheme" width="440" height="400"></canvas>
+                <div class="legend">
+                    <div class="legend-item"><span class="box" style="background:#9fb3cf;"></span> Частини</div>
+                    <div class="legend-item"><span class="box" style="background:#ffffff;border:1px dashed #b42318;"></span> Отвори</div>
+                    <div class="legend-item"><span class="box" style="background:#e74c3c;"></span> Центр ваги C</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="result"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script>
+        // Спільні дрібниці для калькулятора.
+        function num(id) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
+        function sub(n) { return String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d] || d).join(''); }
+        function toRad(deg) { return deg * Math.PI / 180; }
+        function toDeg(rad) { return rad * 180 / Math.PI; }
+        function fmt(x, d) { d = d === undefined ? 2 : d; const r = Number(x.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); }
+        function stat(name, value, note, cls) {
+            return `<div${cls ? ` class="${cls}"` : ''}><span>${name}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+        }
+        function arrow(ctx, x1, y1, x2, y2, color, head, width) {
+            head = head || 9;
+            const a = Math.atan2(y2 - y1, x2 - x1);
+            ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 2.5;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - head * Math.cos(a - Math.PI / 6), y2 - head * Math.sin(a - Math.PI / 6));
+            ctx.lineTo(x2 - head * Math.cos(a + Math.PI / 6), y2 - head * Math.sin(a + Math.PI / 6));
+            ctx.fill();
+        }
+    </script>
+    <script>
+        const SHAPES = {
+            rect: 'Прямокутник', tri: 'Прям. трикутник', circ: 'Круг', semiU: 'Півкруг (вгору)', semiD: 'Півкруг (вниз)'
+        };
+        function renumber() {
+            document.querySelectorAll('#parts .row').forEach((row, i) => { row.querySelector('.n1').textContent = (i + 1) + '.'; });
+        }
+        function onShape(sel) {
+            const row = sel.closest('.row'), round = sel.value === 'circ' || sel.value.indexOf('semi') === 0;
+            row.querySelector('.lb').textContent = round ? 'R:' : 'b:';
+            row.querySelector('.hwrap').style.display = round ? 'none' : '';
+            calculate();
+        }
+        function addPart(type = 'rect', x = 0, y = 0, b = 6, h = 2, hole = false) {
+            const div = document.createElement('div');
+            div.className = 'row';
+            const opts = Object.keys(SHAPES).map(k => `<option value="${k}"${k === type ? ' selected' : ''}>${SHAPES[k]}</option>`).join('');
+            div.innerHTML = `
+                <label class="n1"></label>
+                <select class="s" onchange="onShape(this)">${opts}</select>
+                <label>x:</label><input type="number" class="x" value="${x}" step="any" oninput="calculate()">
+                <label>y:</label><input type="number" class="y" value="${y}" step="any" oninput="calculate()">
+                <label class="lb">b:</label><input type="number" class="b" value="${b}" step="any" oninput="calculate()">
+                <span class="hwrap"><label>h:</label> <input type="number" class="h" value="${h}" step="any" oninput="calculate()"></span>
+                <label class="hole"><input type="checkbox" class="o"${hole ? ' checked' : ''} onchange="calculate()"> отвір</label>
+                <button class="btn-del" title="Видалити частину" onclick="this.closest('.row').remove(); renumber(); calculate();">✕</button>`;
+            document.getElementById('parts').appendChild(div);
+            onShape(div.querySelector('.s'));
+            renumber();
+        }
+
+        // Площа і центр ваги однієї частини.
+        function partData(p) {
+            const k4 = 4 / (3 * Math.PI);
+            switch (p.type) {
+                case 'rect': return { A: Math.abs(p.b * p.h), cx: p.x + p.b / 2, cy: p.y + p.h / 2 };
+                case 'tri':  return { A: Math.abs(p.b * p.h) / 2, cx: p.x + p.b / 3, cy: p.y + p.h / 3 };
+                case 'circ': return { A: Math.PI * p.b * p.b, cx: p.x, cy: p.y };
+                case 'semiU': return { A: Math.PI * p.b * p.b / 2, cx: p.x, cy: p.y + k4 * Math.abs(p.b) };
+                case 'semiD': return { A: Math.PI * p.b * p.b / 2, cx: p.x, cy: p.y - k4 * Math.abs(p.b) };
+            }
+        }
+
+        function readParts() {
+            return Array.from(document.querySelectorAll('#parts .row')).map(r => ({
+                type: r.querySelector('.s').value,
+                x: parseFloat(r.querySelector('.x').value) || 0,
+                y: parseFloat(r.querySelector('.y').value) || 0,
+                b: parseFloat(r.querySelector('.b').value) || 0,
+                h: parseFloat(r.querySelector('.h').value) || 0,
+                hole: r.querySelector('.o').checked
+            }));
+        }
+
+        function calculate() {
+            const parts = readParts();
+            const box = document.getElementById('result');
+            let A = 0, Sx = 0, Sy = 0;
+            parts.forEach(p => {
+                const d = partData(p), s = p.hole ? -1 : 1;
+                A += s * d.A; Sy += s * d.A * d.cx; Sx += s * d.A * d.cy;
+            });
+            if (!parts.length) { box.innerHTML = '<p class="calc-error">Додайте хоча б одну частину.</p>'; draw(parts, null); return; }
+            if (A <= 0.0001) { box.innerHTML = '<p class="calc-error">Площа фігури вийшла нульовою або від\'ємною. Перевірте розміри й отвори.</p>'; draw(parts, null); return; }
+            const xc = Sy / A, yc = Sx / A;
+            box.innerHTML = `<div class="stats">${stat('Координата x<sub>c</sub>', fmt(xc) + ' см')}${stat('Координата y<sub>c</sub>', fmt(yc) + ' см')}</div>`;
+            draw(parts, { x: xc, y: yc });
+        }
+
+        function bounds(p) {
+            const r = Math.abs(p.b);
+            switch (p.type) {
+                case 'rect': return [Math.min(p.x, p.x + p.b), Math.min(p.y, p.y + p.h), Math.max(p.x, p.x + p.b), Math.max(p.y, p.y + p.h)];
+                case 'tri':  return [Math.min(p.x, p.x + p.b), Math.min(p.y, p.y + p.h), Math.max(p.x, p.x + p.b), Math.max(p.y, p.y + p.h)];
+                case 'circ': return [p.x - r, p.y - r, p.x + r, p.y + r];
+                case 'semiU': return [p.x - r, p.y, p.x + r, p.y + r];
+                case 'semiD': return [p.x - r, p.y - r, p.x + r, p.y];
+            }
+        }
+
+        function draw(parts, C) {
+            const c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            let b = [0, 0, 1, 1];
+            parts.forEach(p => { const q = bounds(p); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; });
+            const pad = 40, k = Math.min((c.width - 2 * pad) / (b[2] - b[0] || 1), (c.height - 2 * pad) / (b[3] - b[1] || 1));
+            const ox = pad - b[0] * k + ((c.width - 2 * pad) - (b[2] - b[0]) * k) / 2;
+            const oy = c.height - pad + b[1] * k - ((c.height - 2 * pad) - (b[3] - b[1]) * k) / 2;
+            const X = x => ox + x * k, Y = y => oy - y * k;
+            // осі
+            ctx.strokeStyle = '#b8c3d3'; ctx.lineWidth = 1;
+            arrow(ctx, 4, Y(0), c.width - 6, Y(0), '#b8c3d3', 7, 1);
+            arrow(ctx, X(0), c.height - 4, X(0), 6, '#b8c3d3', 7, 1);
+            ctx.fillStyle = '#556580'; ctx.font = '12px Arial';
+            ctx.fillText('x', c.width - 14, Y(0) - 6); ctx.fillText('y', X(0) + 6, 14);
+            function path(p) {
+                const r = Math.abs(p.b) * k;
+                ctx.beginPath();
+                if (p.type === 'rect') ctx.rect(X(Math.min(p.x, p.x + p.b)), Y(Math.max(p.y, p.y + p.h)), Math.abs(p.b) * k, Math.abs(p.h) * k);
+                else if (p.type === 'tri') { ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x + p.b), Y(p.y)); ctx.lineTo(X(p.x), Y(p.y + p.h)); ctx.closePath(); }
+                else if (p.type === 'circ') ctx.arc(X(p.x), Y(p.y), r, 0, 2 * Math.PI);
+                else if (p.type === 'semiU') { ctx.arc(X(p.x), Y(p.y), r, Math.PI, 2 * Math.PI); ctx.closePath(); }
+                else { ctx.arc(X(p.x), Y(p.y), r, 0, Math.PI); ctx.closePath(); }
+            }
+            parts.filter(p => !p.hole).forEach(p => { path(p); ctx.fillStyle = 'rgba(29,63,115,0.35)'; ctx.fill(); ctx.strokeStyle = '#1d3f73'; ctx.lineWidth = 1.5; ctx.stroke(); });
+            parts.filter(p => p.hole).forEach(p => {
+                path(p); ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.setLineDash([4, 3]); ctx.strokeStyle = '#b42318'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+            });
+            parts.forEach((p, i) => {
+                const d = partData(p);
+                ctx.fillStyle = '#556580'; ctx.font = '11px Arial';
+                ctx.fillText('C' + sub(i + 1), X(d.cx) + 4, Y(d.cy) - 4);
+                ctx.beginPath(); ctx.arc(X(d.cx), Y(d.cy), 2.5, 0, 2 * Math.PI); ctx.fill();
+            });
+            if (C) {
+                ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(X(C.x) - 9, Y(C.y)); ctx.lineTo(X(C.x) + 9, Y(C.y));
+                ctx.moveTo(X(C.x), Y(C.y) - 9); ctx.lineTo(X(C.x), Y(C.y) + 9); ctx.stroke();
+                ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(X(C.x), Y(C.y), 4, 0, 2 * Math.PI); ctx.fill();
+                ctx.font = 'bold 13px Arial'; ctx.fillText('C', X(C.x) + 8, Y(C.y) + 16);
+            }
+        }
+
+        // Приклад з лекції 6: Г-подібна фігура.
+        addPart('rect', 0, 0, 6, 2);
+        addPart('rect', 0, 2, 2, 4);
+    </script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

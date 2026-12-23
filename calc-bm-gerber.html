@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шарнірна багатопрольотна балка | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Шарнірна (Гербера) балка</h1>
+        <p>Опорні реакції та найбільші згинальні моменти</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="L">Довжина балки L</label><input type="number" id="L" value="16" step="any"> м</div><h3>Опори</h3>
+<div id="sups"></div>
+<p class="hint">x - відстань від лівого кінця балки. Опора дає одну в’язь, защемлення дві.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addS">+ Додати опору</button></div><h3>Шарніри</h3>
+<div id="hns"></div>
+<p class="hint">Опорних в’язей має бути на 2 більше, ніж шарнірів.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addH">+ Додати шарнір</button></div><h3>Навантаження</h3>
+<div id="loads"></div>
+<p class="hint">Сила F і q додатні вниз, момент M додатний за годинниковою стрілкою. Відстані - від лівого кінця балки.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Додати навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">Червоні стрілки - сили й моменти, сині - рівномірне навантаження. Кружечки - шарніри.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var SP=[{x:0,ty:'pin'},{x:5,ty:'pin'},{x:10,ty:'pin'},{x:16,ty:'pin'}],HN=[{x:7},{x:13}],
+LD=[{ty:'F',a:3,b:3,v:30},{ty:'F',a:11,b:11,v:12},{ty:'M',a:9,b:9,v:-18},{ty:'U',a:13,b:16,v:6}];
+BMU.editor({box:'sups',add:'addS',rows:SP,cols:[{f:'x',label:'x, м'},{f:'ty',type:'sel',opts:[['pin','шарнірна опора'],['fix','защемлення']]}],make:function(){return {x:0,ty:'pin'};},onChange:upd});
+BMU.editor({box:'hns',add:'addH',rows:HN,cols:[{f:'x',label:'x, м'}],make:function(){return {x:BMU.val('L',10)/2};},onChange:upd,empty:'Шарнірів немає (звичайна балка).'});
+BMU.editor({box:'loads',add:'addL',rows:LD,cols:[{f:'ty',type:'sel',opts:[['F','сила F'],['U','рівномірне q'],['M','момент M']]},{f:'a',label:function(r){return r.ty==='U'?'від x, м':'x, м';}},{f:'b',label:'до x, м',show:function(r){return r.ty==='U';}},{f:'v',label:vlab}],make:function(){return {ty:'F',a:0,b:0,v:10};},onChange:upd});
+function upd(){var L=Math.max(0.01,BMU.val('L',10));
+ var sc={members:[{x1:0,y1:0,x2:L,y2:0}],sup:[],hinges:HN.map(function(h){return [h.x,0];}),dims:[{x1:0,y1:0,x2:L,y2:0,t:'L = '+fm(L,2)+' м',off:62}],txt:[]};
+ var first=true;SP.forEach(function(s,i){var x=parseFloat(s.x)||0;if(s.ty==='fix')sc.sup.push({x:x,y:0,ty:'fix',dir:x<=1e-6?'left':x>=L-1e-6?'right':'down'});else{sc.sup.push({x:x,y:0,ty:first?'pin':'roll'});first=false;}sc.txt.push({x:x,y:0,t:String(i+1),dy:48});});
+ BMU.beamLoads(sc,LD,function(d){return {a:[parseFloat(d.a)||0,0],b:[parseFloat(d.b)||0,0],dir:[0,-1]};});
+ BMU.scene(BMU.$('cv'),sc);
+ var r=BMC.gerber({L:L,sup:SP,hinges:HN.map(function(h){return h.x;}),loads:LD});
+ if(r.err){BMU.error('res',r.err);return;}
+ var it=[];r.R.forEach(function(q,i){var x=fm(parseFloat(SP[i].x)||0,2);it.push({n:'Опора '+(i+1)+' (x = '+x+' м): R<sub>'+(i+1)+'</sub>',v:U(Math.abs(q.V),'кН'),s:Math.abs(q.V)<1e-9?'':dV(q.V)});
+  if(q.M!==null)it.push({n:'Момент у защемленні '+(i+1),v:U(Math.abs(q.M),'кН·м'),s:Math.abs(q.M)<1e-9?'':cw(q.M)});});
+ it.push({n:'Найбільший додатний момент M<sub>max</sub>',v:U(Math.max(0,r.Mmax),'кН·м'),s:'розтягнуті нижні волокна'});
+ it.push({n:'Найбільший від\u2019ємний момент M<sub>min</sub>',v:U(Math.min(0,r.Mmin),'кН·м'),s:'розтягнуті верхні волокна'});
+ it.push({n:'Найбільша поперечна сила |Q|<sub>max</sub>',v:U(Math.abs(r.Qmax),'кН')});
+ BMU.stats('res',it);}
+BMU.bind(['L'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

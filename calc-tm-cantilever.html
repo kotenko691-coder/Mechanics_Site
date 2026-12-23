@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор реакцій консольної балки | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Розкладка калькулятора та поля вводу (як у калькуляторі збіжної системи сил).
+           Кольори й шрифти беруться зі змінних сайту. */
+        [hidden] { display: none !important; }
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 25px;
+            align-items: start;
+            margin-bottom: 25px;
+        }
+        .calc-grid .card { margin-bottom: 0; }
+        .field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .field label { width: 190px; font-weight: 600; color: var(--ink); }
+        input[type="number"], select {
+            padding: 7px 8px;
+            border: 2px solid var(--line);
+            border-radius: 3px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-size: 15px;
+        }
+        input[type="number"] { width: 90px; }
+        input[type="number"]:focus, select:focus { border-color: var(--ink); outline: none; }
+        .card h3 { color: var(--ink); font-size: 18px; margin: 20px 0 12px; }
+        .row {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 8px;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--amber);
+            border-radius: 3px;
+            padding: 8px 10px;
+        }
+        .row label { font-weight: 600; color: var(--ink); }
+        .row input[type="number"] { width: 75px; }
+        .btn-del {
+            margin-left: auto;
+            background: #ffffff; color: #b42318;
+            border: 1px solid #e3b5b0; border-radius: 3px;
+            padding: 4px 10px; font-weight: 700; cursor: pointer;
+        }
+        .btn-del:hover { background: #fdecea; }
+        .calc-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .calc-actions .btn { width: 100%; }
+        canvas.scheme {
+            display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto;
+            background: #ffffff; border: 1px solid var(--line); border-radius: 3px;
+        }
+        .legend { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 14px; margin-top: 12px; font-size: 13px; color: var(--steel); }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .box { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+        .hint { font-size: 14px; color: var(--steel); margin: 6px 0 12px; }
+        .calc-error {
+            background: #fdecea; border-left: 6px solid #b42318; border-radius: var(--radius);
+            color: #7a1b13; font-weight: 600; padding: 12px 16px;
+        }
+        .stats small { display: block; font-size: 13px; color: var(--steel); margin-top: 2px; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Консольна балка</h1>
+        <p>Реакції жорсткого защемлення: дві сили і реактивний момент</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+                <h3>1. Балка</h3>
+                <div class="field">
+                    <label for="L">Довжина балки L:</label>
+                    <input type="number" id="L" value="4" step="any" min="0.1" oninput="calculate()"> м
+                </div>
+                <div class="field">
+                    <label for="side">Защемлення A:</label>
+                    <select id="side" onchange="calculate()">
+                        <option value="left">Зліва</option>
+                        <option value="right">Справа</option>
+                    </select>
+                </div>
+                <p class="hint">Усі відстані x відкладаємо від лівого кінця балки.</p>
+
+                <h3>2. Зосереджена сила F</h3>
+                <div class="field">
+                    <label for="F">Сила F:</label>
+                    <input type="number" id="F" value="10" step="any" oninput="calculate()"> кН
+                </div>
+                <div class="field">
+                    <label for="alpha">Кут α до балки:</label>
+                    <input type="number" id="alpha" value="90" step="any" oninput="calculate()"> °
+                </div>
+                <div class="field">
+                    <label for="xF">Відстань x<sub>F</sub>:</label>
+                    <input type="number" id="xF" value="4" step="any" oninput="calculate()"> м
+                </div>
+                <p class="hint">α = 90° - сила вниз; α менше 90° - сила вниз і вправо; α більше 90° - вниз і вліво.</p>
+
+                <h3>3. Рівномірно розподілене навантаження q (вниз)</h3>
+                <div class="field">
+                    <label for="q">Інтенсивність q:</label>
+                    <input type="number" id="q" value="2" step="any" oninput="calculate()"> кН/м
+                </div>
+                <div class="field">
+                    <label for="x1">Початок x<sub>1</sub>:</label>
+                    <input type="number" id="x1" value="0" step="any" oninput="calculate()"> м
+                </div>
+                <div class="field">
+                    <label for="x2">Кінець x<sub>2</sub>:</label>
+                    <input type="number" id="x2" value="2" step="any" oninput="calculate()"> м
+                </div>
+
+                <h3>4. Зосереджений момент M</h3>
+                <div class="field">
+                    <label for="M">Момент M:</label>
+                    <input type="number" id="M" value="0" step="any" oninput="calculate()"> кН·м
+                </div>
+                <div class="field">
+                    <label for="dirM">Напрямок:</label>
+                    <select id="dirM" onchange="calculate()">
+                        <option value="cw">За годинниковою (↻)</option>
+                        <option value="ccw">Проти годинникової (↺)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="xM">Відстань x<sub>M</sub>:</label>
+                    <input type="number" id="xM" value="3" step="any" oninput="calculate()"> м
+                </div>
+            </div>
+            <div class="card">
+                <h2>Розрахункова схема</h2>
+                <canvas id="canvas" class="scheme" width="440" height="300"></canvas>
+                <div class="legend">
+                    <div class="legend-item"><span class="box" style="background:#e74c3c;"></span> Сила F</div>
+                    <div class="legend-item"><span class="box" style="background:#3182ce;"></span> Навантаження q</div>
+                    <div class="legend-item"><span class="box" style="background:#805ad5;"></span> Момент M</div>
+                    <div class="legend-item"><span class="box" style="background:#27ae60;"></span> Реакції</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="result"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script>
+        // Спільні дрібниці для калькулятора.
+        function num(id) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
+        function sub(n) { return String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d] || d).join(''); }
+        function toRad(deg) { return deg * Math.PI / 180; }
+        function toDeg(rad) { return rad * 180 / Math.PI; }
+        function fmt(x, d) { d = d === undefined ? 2 : d; const r = Number(x.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); }
+        function stat(name, value, note, cls) {
+            return `<div${cls ? ` class="${cls}"` : ''}><span>${name}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+        }
+        function arrow(ctx, x1, y1, x2, y2, color, head, width) {
+            head = head || 9;
+            const a = Math.atan2(y2 - y1, x2 - x1);
+            ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 2.5;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - head * Math.cos(a - Math.PI / 6), y2 - head * Math.sin(a - Math.PI / 6));
+            ctx.lineTo(x2 - head * Math.cos(a + Math.PI / 6), y2 - head * Math.sin(a + Math.PI / 6));
+            ctx.fill();
+        }
+    </script>
+    <script>
+        function calculate() {
+            const L = num('L'), F = num('F'), al = num('alpha'), xF = num('xF');
+            const q = num('q'), M0 = num('M');
+            let x1 = num('x1'), x2 = num('x2');
+            const xM = num('xM');
+            const left = document.getElementById('side').value === 'left';
+            const box = document.getElementById('result');
+            if (L <= 0) { box.innerHTML = '<p class="calc-error">Довжина балки має бути більшою за нуль.</p>'; return; }
+            const out = [xF, x1, x2, xM].some(v => v < 0 || v > L);
+            if (out) { box.innerHTML = '<p class="calc-error">Усі відстані мають бути в межах від 0 до L.</p>'; return; }
+            if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
+            const xA = left ? 0 : L;
+            const Fx = F * Math.cos(toRad(al));      // вправо +
+            const Fy = F * Math.sin(toRad(al));      // вниз +
+            const Q = q * (x2 - x1), xQ = (x1 + x2) / 2;
+            const M = document.getElementById('dirM').value === 'ccw' ? M0 : -M0; // проти годинникової +
+            const RAx = -Fx;                          // вправо +
+            const RAy = Fy + Q;                       // вгору +
+            const MA = Fy * (xF - xA) + Q * (xQ - xA) - M; // проти годинникової +
+            const z = v => Math.abs(v) < 0.005 ? 0 : v;
+            const hx = z(RAx), hy = z(RAy), m = z(MA);
+            box.innerHTML = `<div class="stats">
+                ${stat('Горизонтальна реакція R<sub>Ax</sub>', fmt(Math.abs(hx)) + ' кН', hx === 0 ? 'дорівнює нулю' : (hx > 0 ? 'напрямлена вправо →' : 'напрямлена вліво ←'))}
+                ${stat('Вертикальна реакція R<sub>Ay</sub>', fmt(Math.abs(hy)) + ' кН', hy === 0 ? 'дорівнює нулю' : (hy > 0 ? 'напрямлена вгору ↑' : 'напрямлена вниз ↓'))}
+                ${stat('Реактивний момент M<sub>A</sub>', fmt(Math.abs(m)) + ' кН·м', m === 0 ? 'дорівнює нулю' : (m > 0 ? 'проти годинникової стрілки (↺)' : 'за годинниковою стрілкою (↻)'))}
+            </div>`;
+            draw(L, left, F, al, xF, q, x1, x2, M, xM, hx, hy, m);
+        }
+
+        function draw(L, left, F, al, xF, q, x1, x2, M, xM, RAx, RAy, MA) {
+            const c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            const pad = 60, k = (c.width - 2 * pad) / L, yb = 150;
+            const X = x => pad + x * k;
+            // стіна
+            const wx = left ? X(0) : X(L), s = left ? -1 : 1;
+            ctx.strokeStyle = '#2d3748'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(wx, yb - 45); ctx.lineTo(wx, yb + 45); ctx.stroke();
+            ctx.lineWidth = 1;
+            for (let y = yb - 45; y < yb + 45; y += 9) { ctx.beginPath(); ctx.moveTo(wx, y); ctx.lineTo(wx + s * 9, y + 9); ctx.stroke(); }
+            // балка
+            ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(X(0), yb); ctx.lineTo(X(L), yb); ctx.stroke();
+            // q
+            if (Math.abs(q) > 0.005 && x2 > x1) {
+                const h = 30;
+                ctx.fillStyle = 'rgba(49,130,206,0.15)'; ctx.fillRect(X(x1), yb - 4 - h, (x2 - x1) * k, h);
+                ctx.strokeStyle = '#3182ce'; ctx.lineWidth = 1.5; ctx.strokeRect(X(x1), yb - 4 - h, (x2 - x1) * k, h);
+                for (let x = X(x1) + 6; x <= X(x2); x += 14) arrow(ctx, x, yb - 4 - h, x, yb - 5, '#3182ce', 5, 1.5);
+                ctx.fillStyle = '#2b6cb0'; ctx.font = 'bold 12px Arial'; ctx.fillText(`q = ${q} кН/м`, X(x1), yb - 42);
+            }
+            // F
+            if (Math.abs(F) > 0.005) {
+                const len = 60, x = X(xF), y = yb - 4;
+                const fx = x - len * Math.cos(toRad(al)), fy = y - len * Math.sin(toRad(al));
+                arrow(ctx, fx, fy, x, y, '#e74c3c', 9);
+                ctx.fillStyle = '#c53030'; ctx.font = 'bold 12px Arial'; ctx.fillText(`F = ${F} кН`, fx - 20, fy - 6);
+            }
+            // M
+            if (Math.abs(M) > 0.005) {
+                const x = X(xM), r = 18;
+                ctx.strokeStyle = '#805ad5'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(x, yb, r, 1.05 * Math.PI, 1.95 * Math.PI); ctx.stroke();
+                const a = M > 0 ? 1.05 * Math.PI : 1.95 * Math.PI;
+                const hx = x + r * Math.cos(a), hy = yb + r * Math.sin(a), t = M > 0 ? a - Math.PI / 2 : a + Math.PI / 2;
+                arrow(ctx, hx - 6 * Math.cos(t), hy - 6 * Math.sin(t), hx + 2 * Math.cos(t), hy + 2 * Math.sin(t), '#805ad5', 7);
+                ctx.fillStyle = '#6b46c1'; ctx.font = 'bold 12px Arial'; ctx.fillText(`M = ${Math.abs(M)} кН·м`, x - 30, yb - 24);
+            }
+            // реакції
+            const ax = left ? X(0) : X(L);
+            ctx.font = 'bold 11px Arial'; ctx.fillStyle = '#276749';
+            if (RAy !== 0) {
+                if (RAy > 0) arrow(ctx, ax - s * 12, yb + 60, ax - s * 12, yb + 6, '#27ae60', 8);
+                else arrow(ctx, ax - s * 12, yb - 60, ax - s * 12, yb - 6, '#27ae60', 8);
+                ctx.fillText('RAy', ax - s * 12 - 12, RAy > 0 ? yb + 74 : yb - 64);
+            }
+            if (RAx !== 0) {
+                const yy = yb + 20;
+                if (RAx > 0) arrow(ctx, ax - 40, yy, ax - 8, yy, '#27ae60', 8);
+                else arrow(ctx, ax + 40, yy, ax + 8, yy, '#27ae60', 8);
+                ctx.fillStyle = '#276749'; ctx.fillText('RAx', ax + (RAx > 0 ? -40 : 14), yy + 14);
+            }
+            if (MA !== 0) {
+                const r = 26, cx = ax, a1 = left ? -0.45 * Math.PI : 0.55 * Math.PI, a2 = left ? 0.45 * Math.PI : 1.45 * Math.PI;
+                ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(cx, yb, r, a1, a2); ctx.stroke();
+                // проти годинникової на екрані = рух у бік меншого кута канви
+                const a = MA > 0 ? a1 : a2, t = MA > 0 ? a - Math.PI / 2 : a + Math.PI / 2;
+                const hx = cx + r * Math.cos(a), hy = yb + r * Math.sin(a);
+                arrow(ctx, hx - 6 * Math.cos(t), hy - 6 * Math.sin(t), hx + 2 * Math.cos(t), hy + 2 * Math.sin(t), '#27ae60', 7);
+                ctx.fillStyle = '#276749'; ctx.fillText('MA', cx + (left ? 30 : -48), yb - 28);
+            }
+            // розмір
+            ctx.strokeStyle = '#718096'; ctx.fillStyle = '#4a5568'; ctx.lineWidth = 1;
+            const yd = yb + 100;
+            ctx.beginPath(); ctx.moveTo(X(0), yd - 5); ctx.lineTo(X(0), yd + 5); ctx.moveTo(X(L), yd - 5); ctx.lineTo(X(L), yd + 5);
+            ctx.moveTo(X(0), yd); ctx.lineTo(X(L), yd); ctx.stroke();
+            ctx.font = '12px Arial'; ctx.textAlign = 'center'; ctx.fillText(`L = ${L} м`, (X(0) + X(L)) / 2, yd - 5); ctx.textAlign = 'left';
+            ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#2d3748'; ctx.fillText('A', ax + (left ? -22 : 14), yb - 50);
+        }
+
+        window.onload = calculate;
+    </script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

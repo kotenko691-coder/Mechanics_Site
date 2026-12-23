@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор динаміки | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Розкладка калькулятора та поля вводу (як у калькуляторі збіжної системи сил).
+           Кольори й шрифти беруться зі змінних сайту. */
+        [hidden] { display: none !important; }
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+            gap: 25px;
+            align-items: start;
+            margin-bottom: 25px;
+        }
+        .calc-grid .card { margin-bottom: 0; }
+        .field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .field label { width: 190px; font-weight: 600; color: var(--ink); }
+        input[type="number"], select {
+            padding: 7px 8px;
+            border: 2px solid var(--line);
+            border-radius: 3px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-size: 15px;
+        }
+        input[type="number"] { width: 90px; }
+        input[type="number"]:focus, select:focus { border-color: var(--ink); outline: none; }
+        .card h3 { color: var(--ink); font-size: 18px; margin: 20px 0 12px; }
+        .row {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 8px;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--amber);
+            border-radius: 3px;
+            padding: 8px 10px;
+        }
+        .row label { font-weight: 600; color: var(--ink); }
+        .row input[type="number"] { width: 75px; }
+        .btn-del {
+            margin-left: auto;
+            background: #ffffff; color: #b42318;
+            border: 1px solid #e3b5b0; border-radius: 3px;
+            padding: 4px 10px; font-weight: 700; cursor: pointer;
+        }
+        .btn-del:hover { background: #fdecea; }
+        .calc-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .calc-actions .btn { width: 100%; }
+        canvas.scheme {
+            display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto;
+            background: #ffffff; border: 1px solid var(--line); border-radius: 3px;
+        }
+        .legend { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 14px; margin-top: 12px; font-size: 13px; color: var(--steel); }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .box { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+        .hint { font-size: 14px; color: var(--steel); margin: 6px 0 12px; }
+        .calc-error {
+            background: #fdecea; border-left: 6px solid #b42318; border-radius: var(--radius);
+            color: #7a1b13; font-weight: 600; padding: 12px 16px;
+        }
+        .stats small { display: block; font-size: 13px; color: var(--steel); margin-top: 2px; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Динаміка</h1>
+        <p>Основний закон динаміки, робота, потужність і ККД</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>1. Основний закон динаміки F = m · a</h2>
+                <div class="field">
+                    <label for="find">Що знайти:</label>
+                    <select id="find" onchange="calc1()">
+                        <option value="F">Силу F</option>
+                        <option value="a">Прискорення a</option>
+                        <option value="m">Масу m</option>
+                    </select>
+                </div>
+                <div class="field" id="f-m">
+                    <label for="m">Маса m:</label>
+                    <input type="number" id="m" value="50" step="any" oninput="calc1()"> кг
+                </div>
+                <div class="field" id="f-a">
+                    <label for="a">Прискорення a:</label>
+                    <input type="number" id="a" value="2" step="any" oninput="calc1()"> м/с²
+                </div>
+                <div class="field" id="f-F" hidden>
+                    <label for="F">Сила F:</label>
+                    <input type="number" id="F" value="100" step="any" oninput="calc1()"> Н
+                </div>
+                <div id="res1"></div>
+            </div>
+
+            <div class="card">
+                <h2>2. Робота і потужність</h2>
+                <div class="field">
+                    <label for="wF">Сила F:</label>
+                    <input type="number" id="wF" value="100" step="any" oninput="calc2()"> Н
+                </div>
+                <div class="field">
+                    <label for="ws">Переміщення s:</label>
+                    <input type="number" id="ws" value="3" step="any" oninput="calc2()"> м
+                </div>
+                <div class="field">
+                    <label for="wal">Кут α між силою і переміщенням:</label>
+                    <input type="number" id="wal" value="0" step="any" oninput="calc2()"> °
+                </div>
+                <div class="field">
+                    <label for="wt">Час t:</label>
+                    <input type="number" id="wt" value="10" step="any" min="0" oninput="calc2()"> с
+                </div>
+                <div id="res2"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>3. Коефіцієнт корисної дії (ККД)</h2>
+            <div class="calc-grid">
+                <div>
+                    <div class="field">
+                        <label for="Ak">Корисна робота A<sub>кор</sub>:</label>
+                        <input type="number" id="Ak" value="300" step="any" oninput="calc3()"> Дж
+                    </div>
+                    <div class="field">
+                        <label for="Av">Витрачена робота A<sub>витр</sub>:</label>
+                        <input type="number" id="Av" value="400" step="any" oninput="calc3()"> Дж
+                    </div>
+                    <p class="hint">Замість робіт можна ввести потужності - результат той самий.</p>
+                </div>
+                <div id="res3"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script>
+        // Спільні дрібниці для калькулятора.
+        function num(id) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
+        function sub(n) { return String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d] || d).join(''); }
+        function toRad(deg) { return deg * Math.PI / 180; }
+        function toDeg(rad) { return rad * 180 / Math.PI; }
+        function fmt(x, d) { d = d === undefined ? 2 : d; const r = Number(x.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); }
+        function stat(name, value, note, cls) {
+            return `<div${cls ? ` class="${cls}"` : ''}><span>${name}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+        }
+        function arrow(ctx, x1, y1, x2, y2, color, head, width) {
+            head = head || 9;
+            const a = Math.atan2(y2 - y1, x2 - x1);
+            ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 2.5;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - head * Math.cos(a - Math.PI / 6), y2 - head * Math.sin(a - Math.PI / 6));
+            ctx.lineTo(x2 - head * Math.cos(a + Math.PI / 6), y2 - head * Math.sin(a + Math.PI / 6));
+            ctx.fill();
+        }
+    </script>
+    <script>
+        function calc1() {
+            const f = document.getElementById('find').value;
+            document.getElementById('f-F').hidden = f === 'F';
+            document.getElementById('f-m').hidden = f === 'm';
+            document.getElementById('f-a').hidden = f === 'a';
+            const m = num('m'), a = num('a'), F = num('F');
+            const box = document.getElementById('res1');
+            if (f === 'F') box.innerHTML = `<div class="stats">${stat('Сила F', fmt(m * a) + ' Н')}</div>`;
+            else if (f === 'a') box.innerHTML = m > 0 ? `<div class="stats">${stat('Прискорення a', fmt(F / m) + ' м/с²')}</div>` : '<p class="calc-error">Маса має бути більшою за нуль.</p>';
+            else box.innerHTML = a !== 0 ? `<div class="stats">${stat('Маса m', fmt(F / a) + ' кг')}</div>` : '<p class="calc-error">Прискорення не може дорівнювати нулю.</p>';
+        }
+        function calc2() {
+            const F = num('wF'), s = num('ws'), al = num('wal'), t = num('wt');
+            const A = F * s * Math.cos(toRad(al));
+            const Az = Math.abs(A) < 0.005 ? 0 : A;
+            const parts = [stat('Робота A', fmt(Az) + ' Дж', Az < 0 ? 'робота від\'ємна: сила гальмує рух' : '')];
+            if (t > 0) parts.push(stat('Потужність N', fmt(Az / t) + ' Вт'));
+            document.getElementById('res2').innerHTML = `<div class="stats">${parts.join('')}</div>` + (t > 0 ? '' : '<p class="calc-error">Для потужності час має бути більшим за нуль.</p>');
+        }
+        function calc3() {
+            const Ak = num('Ak'), Av = num('Av');
+            const box = document.getElementById('res3');
+            if (Av <= 0) { box.innerHTML = '<p class="calc-error">Витрачена робота має бути більшою за нуль.</p>'; return; }
+            const eta = Ak / Av;
+            const warn = eta > 1 ? '<p class="calc-error">ККД більший за 1 не буває. Перевірте дані.</p>' : '';
+            box.innerHTML = `<div class="stats">${stat('ККД η', fmt(eta, 3), fmt(eta * 100, 1) + ' %')}</div>` + warn;
+        }
+        calc1(); calc2(); calc3();
+    </script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

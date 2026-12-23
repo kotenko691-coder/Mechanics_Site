@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Нерозрізна балка | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Нерозрізна балка</h1>
+        <p>Опорні моменти та реакції за рівнянням трьох моментів</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<h3>Прогони</h3>
+<div id="spans"></div>
+<p class="hint">Опори нумеруються 0, 1, 2 ... зліва направо. EI - відносна жорсткість прогону (1 - однакова).</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addSp">+ Прогін</button></div><div class="field"><label for="le">Лівий кінець</label><select id="le"><option value="pin">шарнірна опора</option><option value="fixed">защемлення</option></select></div><div class="field"><label for="re">Правий кінець</label><select id="re"><option value="pin">шарнірна опора</option><option value="fixed">защемлення</option></select></div><div class="field"><label for="ol">Ліва консоль</label><input type="number" id="ol" value="0" step="any" min="0"> м</div><div class="field"><label for="or">Права консоль</label><input type="number" id="or" value="0" step="any" min="0"> м</div><h3>Навантаження</h3>
+<div id="loads"></div>
+<p class="hint">x - від лівого краю вибраної ділянки. Сила P і q додатні вниз, момент за годинниковою стрілкою.</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Додати навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">Цифри під опорами - номери опор.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var SP=[{l:6,ei:1},{l:6,ei:1},{l:6,ei:1}],LD=[{sp:1,ty:'U',a:0,b:6,v:12},{sp:2,ty:'F',a:3,b:3,v:36}];
+function spOpts(){var o=[];if(BMU.val('ol',0)>0)o.push(['L','ліва консоль']);SP.forEach(function(s,i){o.push([String(i+1),'прогін '+(i+1)]);});if(BMU.val('or',0)>0)o.push(['R','права консоль']);return o;}
+var edS=BMU.editor({box:'spans',add:'addSp',rows:SP,prefix:'l',cols:[{f:'l',label:'довжина, м'},{f:'ei',label:'EI'}],make:function(){return SP.length<6?{l:6,ei:1}:null;},
+ onDel:function(i){if(SP.length<=1)return;SP.splice(i,1);for(var k=LD.length-1;k>=0;k--){var d=LD[k];if(d.sp==='L'||d.sp==='R')continue;var n=+d.sp;if(n===i+1)LD.splice(k,1);else if(n>i+1)d.sp=String(n-1);}edL.render();},onChange:function(){edL.render();upd();}});
+var edL=BMU.editor({box:'loads',add:'addL',rows:LD,cols:[{f:'sp',type:'sel',opts:spOpts},{f:'ty',type:'sel',opts:[['U','рівномірне q'],['F','сила P'],['M','момент M']]},{f:'a',label:function(r){return r.ty==='U'?'від x, м':'x, м';}},{f:'b',label:'до x, м',show:function(r){return r.ty==='U';}},{f:'v',label:function(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'P, кН';}}],make:function(){return {sp:'1',ty:'U',a:0,b:SP[0].l,v:10};},onChange:upd});
+function upd(){var ol=Math.max(0,BMU.val('ol',0)),or=Math.max(0,BMU.val('or',0)),le=BMU.$('le').value,re=BMU.$('re').value;
+ var r=BMC.cbeam({spans:SP,le:le,re:re,ol:ol,or:or,loads:LD});
+ var x0=ol,sup=[x0];SP.forEach(function(s){x0+=Math.max(0.1,parseFloat(s.l)||6);sup.push(x0);});var tot=x0+or;
+ var sc={members:[{x1:0,y1:0,x2:tot,y2:0}],sup:[],txt:[],dims:[]};
+ sup.forEach(function(x,k){var m=sup.length-1;if((k===0&&le==='fixed')||(k===m&&re==='fixed'))sc.sup.push({x:x,y:0,ty:'fix',dir:k===0?'left':'right'});else sc.sup.push({x:x,y:0,ty:k===0?'pin':'roll'});sc.txt.push({x:x,y:0,t:String(k),dy:50});});
+ for(var k=0;k<sup.length-1;k++)sc.dims.push({x1:sup[k],y1:0,x2:sup[k+1],y2:0,t:'l'+(k+1)+' = '+fm(sup[k+1]-sup[k],2),off:72});
+ BMU.beamLoads(sc,LD,function(d){var base,len;if(d.sp==='L'){base=0;len=ol;}else if(d.sp==='R'){base=sup[sup.length-1];len=or;}else{var i=+d.sp-1;if(!(i>=0&&i<SP.length))return null;base=sup[i];len=sup[i+1]-sup[i];}
+  var a=Math.min(len,Math.max(0,parseFloat(d.a)||0)),b=Math.min(len,Math.max(0,parseFloat(d.b)||0));return {a:[base+a,0],b:[base+b,0],dir:[0,-1],fname:'P'};});
+ BMU.scene(BMU.$('cv'),sc);
+ if(r.err){BMU.error('res',r.err);return;}
+ var it=[];r.Mk.forEach(function(v,k){it.push({n:'Опорний момент M<sub>'+k+'</sub>',v:U(v,'кН·м')});});
+ r.R.forEach(function(v,k){it.push({n:'Реакція R<sub>'+k+'</sub>',v:U(Math.abs(v),'кН'),s:Math.abs(v)<1e-9?'':dV(v)});});
+ r.Mspan.forEach(function(v,k){it.push({n:'Найбільший момент у прогоні '+(k+1),v:U(v,'кН·м')});});
+ BMU.stats('res',it,'Від\u2019ємний опорний момент: розтягнуті верхні волокна над опорою.');}
+BMU.bind(['le','re'],upd);['ol','or'].forEach(function(id){BMU.$(id).addEventListener('input',function(){edL.render();upd();});});upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ступінь вільності системи | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Ступінь вільності системи</h1>
+        <p>Перевірка геометричної незмінності за формулою</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="mode">Яка система</label><select id="mode"><option value="disk">шарнірно-дискова (рама, балка)</option><option value="truss">ферма (шарнірно-стержнева)</option></select></div>
+<div id="fd"><div class="field"><label for="D">Кількість дисків Д</label><input type="number" id="D" value="3" step="1" min="0"> </div><div class="field"><label for="Sh">Простих шарнірів Ш</label><input type="number" id="Sh" value="2" step="1" min="0"> </div></div>
+<div id="ft" hidden><div class="field"><label for="V">Кількість вузлів В</label><input type="number" id="V" value="6" step="1" min="0"> </div><div class="field"><label for="S">Кількість стержнів С</label><input type="number" id="S" value="9" step="1" min="0"> </div></div><div class="field"><label for="S0">Опорних стержнів С₀</label><input type="number" id="S0" value="5" step="1" min="0"> </div>
+<p class="hint">Шарнір, що з’єднує k дисків, рахується як k − 1 простих шарнірів. Шарнірно-нерухома опора дає 2 опорні стержні, рухома 1, защемлення 3.</p>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+function upd(){var m=BMU.$('mode').value;BMU.$('fd').hidden=m!=='disk';BMU.$('ft').hidden=m!=='truss';
+ var r=BMC.wsys({mode:m,D:BMU.val('D',0),Sh:BMU.val('Sh',0),V:BMU.val('V',0),S:BMU.val('S',0),S0:BMU.val('S0',0)}),W=r.W,t,c;
+ var f=m==='disk'?'W = 3Д − 2Ш − С₀':'W = 2В − С − С₀';
+ if(W>0){t='Система геометрично змінна (механізм): зв\u2019язків не вистачає на '+W+'.';c='is-bad';}
+ else if(W===0){t='Необхідна умова незмінності виконана. Система статично визначна, якщо диски з\u2019єднані правильно.';c='is-ok';}
+ else{t='Необхідна умова незмінності виконана. Система статично невизначна: зайвих зв\u2019язків '+(-W)+', якщо диски з\u2019єднані правильно.';c='is-ok';}
+ BMU.stats('res',[{n:'Ступінь вільності ('+f+')',v:fm(W,0),cls:c},{n:'Висновок',v:'<span style="font-size:17px">'+t+'</span>'}]);}
+BMU.bind(['mode','D','Sh','V','S','S0'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>

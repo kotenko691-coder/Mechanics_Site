@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор: зріз і зминання з'єднання | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-om.css">
+</head>
+<body class="om-calc">
+
+    <header>
+        <h1>Зріз і зминання</h1>
+        <p>Перевірка болтового (заклепкового, штифтового) з'єднання</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+        <div class="calc-grid">
+            <div class="card">
+                <h2>Вихідні дані</h2>
+
+                <h3>1. Навантаження і з'єднання</h3>
+                <div class="field">
+                    <label for="F">Сила F:</label>
+                    <input type="number" id="F" value="60" step="any" oninput="calculate()"> кН
+                </div>
+                <div class="field">
+                    <label for="d">Діаметр болта d:</label>
+                    <input type="number" id="d" value="16" step="any" oninput="calculate()"> мм
+                </div>
+                <div class="field">
+                    <label for="n">Кількість болтів i:</label>
+                    <input type="number" id="n" value="3" min="1" step="1" oninput="calculate()"> шт.
+                </div>
+                <div class="field">
+                    <label for="k">Площин зрізу одного болта:</label>
+                    <select id="k" onchange="calculate()">
+                        <option value="1">1 (дві деталі внапуск)</option>
+                        <option value="2">2 (з двома накладками)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="s">Найменша товщина деталі s:</label>
+                    <input type="number" id="s" value="10" step="any" oninput="calculate()"> мм
+                </div>
+                <p class="hint">Якщо з'єднані деталі різної товщини, для зминання беруть меншу товщину (сумарну товщину накладок, якщо вона менша за товщину середньої деталі).</p>
+
+                <h3>2. Допустимі напруження</h3>
+                <div class="field">
+                    <label for="tauAdm">На зріз [τ<sub>зр</sub>]:</label>
+                    <input type="number" id="tauAdm" value="100" step="any" oninput="calculate()"> МПа
+                </div>
+                <div class="field">
+                    <label for="smAdm">На зминання [σ<sub>зм</sub>]:</label>
+                    <input type="number" id="smAdm" value="240" step="any" oninput="calculate()"> МПа
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Схема з'єднання</h2>
+                <canvas id="canvas" class="om-canvas" width="460" height="260"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Кінцеві результати розрахунку</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+    <script src="calc-om.js"></script>
+    <script>
+        function calculate() {
+            var res = document.getElementById('results');
+            var F = OM.num('F'), d = OM.num('d'), n = Math.round(OM.num('n')), k = parseInt(document.getElementById('k').value, 10);
+            var s = OM.num('s'), tA = OM.num('tauAdm'), sA = OM.num('smAdm');
+            draw(F, n, k);
+            if (!(F > 0) || !(d > 0) || !(n >= 1) || !(s > 0)) {
+                res.innerHTML = OM.error('Сила F, діаметр d, товщина s мають бути більше нуля, кількість болтів не менше 1.');
+                return;
+            }
+            var Azr = Math.PI * d * d / 4;          // мм², площа зрізу однієї площини
+            var tau = F * 1000 / (n * k * Azr);     // МПа
+            var Azm = d * s;                        // мм², умовна площа зминання одного болта
+            var sig = F * 1000 / (n * Azm);         // МПа
+
+            var html = '<div class="stats">';
+            var okT = !(tA > 0) || tau <= tA + 1e-9, okS = !(sA > 0) || sig <= sA + 1e-9;
+            html += OM.stat('Напруження зрізу τ<sub>зр</sub>', OM.fmt(tau, 1) + ' <small>МПа</small>', tA > 0 ? (okT ? 'is-ok' : 'is-bad') : '');
+            html += OM.stat('Напруження зминання σ<sub>зм</sub>', OM.fmt(sig, 1) + ' <small>МПа</small>', sA > 0 ? (okS ? 'is-ok' : 'is-bad') : '');
+            var need = 0;
+            if (tA > 0) need = Math.max(need, Math.ceil(F * 1000 / (k * Azr * tA) - 1e-9));
+            if (sA > 0) need = Math.max(need, Math.ceil(F * 1000 / (Azm * sA) - 1e-9));
+            if (need > 0) html += OM.stat('Потрібна кількість болтів', need + ' <small>шт.</small>');
+            html += '</div>';
+
+            if (tA > 0) html += '<div class="verdict ' + (okT ? 'ok' : 'bad') + '">Зріз: ' + OM.fmt(tau, 1) + (okT ? ' ≤ ' : ' > ') + OM.fmt(tA, 1) + ' МПа, ' + (okT ? 'міцність на зріз забезпечена.' : 'міцність на зріз не забезпечена.') + '</div>';
+            if (sA > 0) html += '<div class="verdict ' + (okS ? 'ok' : 'bad') + '">Зминання: ' + OM.fmt(sig, 1) + (okS ? ' ≤ ' : ' > ') + OM.fmt(sA, 1) + ' МПа, ' + (okS ? 'міцність на зминання забезпечена.' : 'міцність на зминання не забезпечена.') + '</div>';
+            res.innerHTML = html;
+        }
+
+        function draw(F, n, k) {
+            var c = document.getElementById('canvas'), ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            var y0 = 130, plateH = 18;
+            n = Math.max(1, Math.min(Math.round(n) || 1, 6));
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#12284a';
+
+            function plate(x1, x2, y) {
+                ctx.fillStyle = '#dfe7f2';
+                ctx.fillRect(x1, y, x2 - x1, plateH);
+                ctx.strokeRect(x1, y, x2 - x1, plateH);
+            }
+            var xL = 40, xR = c.width - 40, jx1 = 150, jx2 = c.width - 150;
+            if (k === 1) {
+                plate(xL, jx2, y0 - plateH);   // ліва деталь (зверху)
+                plate(jx1, xR, y0);            // права деталь (знизу)
+            } else {
+                plate(xL, (jx1 + jx2) / 2 - 4, y0 - plateH / 2);          // ліва середня
+                plate((jx1 + jx2) / 2 + 4, xR, y0 - plateH / 2);          // права середня
+                plate(jx1 - 20, jx2 + 20, y0 - plateH / 2 - plateH);      // верхня накладка
+                plate(jx1 - 20, jx2 + 20, y0 + plateH / 2);               // нижня накладка
+            }
+            // Болти.
+            var span = (k === 1) ? [jx1 + 10, jx2 - 10] : [jx1 - 10, jx2 + 10];
+            var top = (k === 1) ? y0 - plateH - 10 : y0 - plateH * 1.5 - 10;
+            var bot = (k === 1) ? y0 + plateH + 10 : y0 + plateH * 1.5 + 10;
+            for (var i = 0; i < n; i++) {
+                var x = (n === 1) ? (span[0] + span[1]) / 2 : span[0] + (span[1] - span[0]) * i / (n - 1);
+                if (k === 2 && Math.abs(x - (jx1 + jx2) / 2) < 10) x += (i < n / 2 ? -14 : 14);
+                ctx.fillStyle = '#7f8c8d';
+                ctx.fillRect(x - 5, top, 10, bot - top);
+                ctx.fillRect(x - 9, top - 6, 18, 6);
+                ctx.fillRect(x - 9, bot, 18, 6);
+            }
+            // Сили.
+            var lbl = (F > 0 ? F : '?') + ' кН';
+            OM.arrow(ctx, xL + 40, y0 - 40, xL, y0 - 40, '#e74c3c', 9, 2.5);
+            OM.arrow(ctx, xR - 40, y0 + 40, xR, y0 + 40, '#e74c3c', 9, 2.5);
+            ctx.fillStyle = '#c0392b';
+            ctx.font = 'bold 13px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('F = ' + lbl, xL + 30, y0 - 50);
+            ctx.fillText('F = ' + lbl, xR - 30, y0 + 62);
+            ctx.textAlign = 'left';
+        }
+
+        calculate();
+        OM.navScroll();
+    </script>
+</body>
+</html>

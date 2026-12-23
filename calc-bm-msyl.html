@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Статично невизначна рама: метод сил | Навчальний портал</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="calc-bm.css">
+</head>
+<body>
+
+    <header>
+        <h1>Рама: метод сил</h1>
+        <p>Портальна рама з двома шарнірно-нерухомими опорами</p>
+    </header>
+
+    <nav>
+        <a href="index.html">Головна</a>
+        <a href="portal/">Кабінет студента</a>
+    </nav>
+
+    <div class="container">
+<div class="calc-grid">
+<div class="card">
+<h2>Вихідні дані</h2>
+<div class="field"><label for="h">Висота стійок h</label><input type="number" id="h" value="3" step="any"> м</div><div class="field"><label for="l">Проліт l</label><input type="number" id="l" value="6" step="any"> м</div><div class="field"><label for="k">k = EI ригеля / EI стійки</label><input type="number" id="k" value="1" step="any"> </div><h3>Навантаження</h3>
+<div id="loads"></div>
+<p class="hint">Відстані: на лівій стійці від опори A вгору, на ригелі від лівого кута C, на правій стійці від опори B вгору. Знак «+»: поперечна сила на стійці вправо, на ригелі вниз; поздовжня сила на стійці вниз, на ригелі вправо; момент за годинниковою стрілкою. Вітер зліва «+», справа «−».</p>
+<div class="calc-actions"><button type="button" class="btn-add" id="addL">+ Додати навантаження</button></div>
+</div>
+<div class="card">
+<h2>Схема</h2>
+<canvas id="cv" class="scheme" width="640" height="440"></canvas>
+<p class="hint">Рама один раз статично невизначна. Зайва невідома X₁ - горизонтальна реакція опори B.</p>
+</div>
+</div>
+<div class="card">
+<h2>Кінцеві результати розрахунку</h2>
+<div id="res"></div>
+</div>
+    </div>
+
+    <footer>
+        <p>© Навчальний портал з механіки | Будівельні спеціальності та автомобільні дороги</p>
+    </footer>
+
+<script src="calc-bm-core.js"></script>
+<script src="calc-bm-ui.js"></script>
+<script>
+var fm=BMU.fm,U=BMU.unit;
+function dV(v){return v>=0?'вгору':'вниз';}
+function dH(v){return v>=0?'вправо':'вліво';}
+function cw(v){return v>=0?'за годинниковою стрілкою':'проти годинникової стрілки';}
+function vlab(r){return r.ty==='U'?'q, кН/м':r.ty==='M'?'M, кН·м':'F, кН';}
+
+var EL=[['L','ліва стійка'],['b','ригель'],['R','права стійка']];
+var LD=[{el:'b',ty:'U',a:0,b:6,v:16},{el:'L',ty:'F',a:3,b:3,v:12}];
+
+BMU.editor({box:'loads',add:'addL',rows:LD,cols:[{f:'el',type:'sel',opts:EL},{f:'ty',type:'sel',opts:[['F','сила поперечна'],['N','сила поздовжня'],['U','рівномірне q'],['M','момент M']]},{f:'a',label:function(r){return (r.ty==='U'?'від, м':'відстань, м');}},{f:'b',label:'до, м',show:function(r){return r.ty==='U';}},{f:'v',label:vlab}],make:function(){return {el:'b',ty:'F',a:0,b:0,v:10};},onChange:upd});
+function frLoads(sc,map){BMU.beamLoads(sc,LD,function(d){var a=parseFloat(d.a)||0,b=parseFloat(d.b);if(!isFinite(b))b=a;var tr=d.ty==='F'||d.ty==='U',col=d.el!=='b';var dir=col?(tr?[1,0]:[0,-1]):(tr?[0,-1]:[1,0]);return {a:map(d.el,a),b:map(d.el,b),dir:dir,uname:col?'qв':'q'};});}
+
+function upd(){var h=Math.max(0.1,BMU.val('h',3)),l=Math.max(0.1,BMU.val('l',6)),k=Math.max(0.01,BMU.val('k',1));
+ var sc={members:[{x1:0,y1:0,x2:0,y2:h},{x1:0,y1:h,x2:l,y2:h},{x1:l,y1:h,x2:l,y2:0}],sup:[{x:0,y:0,ty:'pin'},{x:l,y:0,ty:'pin'}],
+  txt:[{x:0,y:0,t:'A',dx:-22,dy:4},{x:l,y:0,t:'B',dx:22,dy:4},{x:0,y:h,t:'C',dx:-14,dy:-10},{x:l,y:h,t:'D',dx:14,dy:-10}],dims:[{x1:0,y1:0,x2:l,y2:0,t:'l = '+fm(l,2)+' м',off:56},{x1:0,y1:0,x2:0,y2:h,t:'h = '+fm(h,2)+' м',off:-46}]};
+ frLoads(sc,function(el,p){return el==='L'?[0,p]:el==='b'?[p,h]:[l,p];});
+ BMU.scene(BMU.$('cv'),sc);
+ var r=BMC.frameForce({h:h,l:l,k:k,loads:LD}),R=r.R;
+ BMU.stats('res',[{n:'X<sub>1</sub> = H<sub>B</sub>',v:U(r.X1,'кН'),s:'«+» вправо, «−» вліво'},{n:'H<sub>A</sub>',v:U(Math.abs(R.HA),'кН'),s:dH(R.HA)},
+  {n:'V<sub>A</sub>',v:U(Math.abs(R.VA),'кН'),s:dV(R.VA)},{n:'V<sub>B</sub>',v:U(Math.abs(R.VB),'кН'),s:dV(R.VB)},
+  {n:'M у вузлі C',v:U(-r.MC,'кН·м')},{n:'M у вузлі D',v:U(-r.MD,'кН·м')},{n:'M посередині ригеля',v:U(-r.Mmid,'кН·м')}],
+  'Знак моменту: «+» розтягнуті внутрішні волокна (у стійках з боку рами, у ригелі знизу), «−» зовнішні.');}
+BMU.bind(['h','l','k'],upd);upd();
+
+</script>
+<script>
+(function(){var n=document.querySelector('nav'),h=document.querySelector('header');if(!n||!h)return;
+function f(){n.classList.toggle('solid',window.scrollY>h.offsetHeight-n.offsetHeight-10)}
+addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();})();
+</script>
+</body>
+</html>
