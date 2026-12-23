@@ -5129,7 +5129,7 @@ var RB = (function () {
   function hash(t) { try { return crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16); }); } catch (e) { return Promise.reject(e); } }
   function sayFile(text, onend, onerr, miss) {
     stopAud(); var run = audRun;
-    Promise.all([loadMan(), hash(text)]).then(function (a) {
+    Promise.all([loadMan(), hash(voiceKey(text))]).then(function (a) {
       if (run !== audRun) return; var h = a[1];
       if (!a[0][h]) { miss(); return; }
       var au = new Audio('voice/' + h + '.mp3'); aud = au; au.onended = function () { if (run === audRun) { aud = null; setTimeout(function () { if (run === audRun && onend) onend(); }, 450); } };
@@ -5152,7 +5152,7 @@ var RB = (function () {
   }
   var warned = false;
   function noVoice() { if (warned) return; warned = true; try { toast('На цьому пристрої немає українського голосу: лекція йде лише субтитрами. Додайте українську мову в налаштуваннях голосу пристрою.', 7000); } catch (e) { /* ігноруємо */ } }
-  function say(text, onend, onerr) { sayFile(text, onend, onerr, function () { say2(text, onend, onerr); }); }
+  function say(text, onend, onerr) { sayFile(text, onend, onerr, function () { say2(subText(text), onend, onerr); }); }
   function say2(text, onend, onerr) {
     if (!window.speechSynthesis) { sayRemote(text, onend, onerr); return; }
     try {
@@ -5182,7 +5182,7 @@ var RB = (function () {
     ui(); var f = window.__fb, lead = f && rec.u === f.uid, arr; try { arr = JSON.parse(rec.s); } catch (e) { arr = []; }
     var ctl = lead || (typeof isTeacher === 'function' && isTeacher()); r.arr = arr; r.rec = rec; r.lead = lead; var i = Math.min(rec.i | 0, arr.length - 1);
     if (rec.st === 'stop' || !arr.length) { hideAll(); if (window.speechSynthesis) try { window.speechSynthesis.cancel(); stopAud(); } catch (e) { /* ігноруємо */ } r.speaking = false; return; }
-    curKey = r.key; sub.style.display = 'block'; sub.textContent = arr[i] || '';
+    curKey = r.key; sub.style.display = 'block'; sub.textContent = subText(arr[i]);
     bar.style.display = 'flex'; if (isPhoneUI()) bar.innerHTML = '<b style="flex:1 1 ' + (ctl ? '100%' : 'auto') + ';min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Робот ' + (i + 1) + '/' + arr.length + (rec.st === 'pause' ? ' · пауза' : '') + ' · ' + String(rec.ti || '').replace(/</g, '') + '</b>'; else bar.innerHTML = '<b style="flex:1">Викладач-робот · ' + String(rec.ti || '').replace(/</g, '') + ' · ' + (i + 1) + '/' + arr.length + (rec.st === 'pause' ? ' · пауза' : '') + (rec.by && !lead ? ' · запустив: ' + String(rec.by).replace(/</g, '') : '') + '</b>';
     if (ctl) {
       bar.appendChild(btn(rec.st === 'pause' ? 'Далі' : 'Пауза', function () { var q = ref(r.key); if (q) q.set(Object.assign({}, rec, { st: rec.st === 'pause' ? 'play' : 'pause', t: Date.now() })); }));
@@ -5238,13 +5238,38 @@ var RB = (function () {
     return true;
   }
   function toSentences(html) {
-    var txt = ''; try { var d = new DOMParser().parseFromString(html, 'text/html'); Array.prototype.forEach.call(d.querySelectorAll('script,style,noscript,svg,img'), function (n) { n.remove(); }); Array.prototype.forEach.call(d.querySelectorAll('p,li,h1,h2,h3,h4,tr,div,br'), function (n) { n.appendChild(d.createTextNode(' \n')); }); txt = d.body ? d.body.textContent : ''; } catch (e) { txt = ''; }
-    txt = txt.replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '. ').replace(/([.!?…:;])\s*\.\s*/g, '$1 ');
+    /* M позначає місця, де слова злипались (підпис-заголовок перед описом, клітинки таблиці, текст перед списком).
+       Поділ на речення і ключ озвучки лишаються як були; на субтитрах там з'являється крапка (див. subText). */
+    var txt = '', mt = '', M = '\u0001'; try { var d = new DOMParser().parseFromString(html, 'text/html'); Array.prototype.forEach.call(d.querySelectorAll('script,style,noscript,svg,img'), function (n) { n.remove(); }); Array.prototype.forEach.call(d.querySelectorAll('p,li,h1,h2,h3,h4,tr,div,br'), function (n) { n.appendChild(d.createTextNode(' \n')); });
+      var mk = function (n, before) { var t = d.createTextNode(M); if (!before) n.appendChild(t); else if (n.parentNode) n.parentNode.insertBefore(t, n); };
+      Array.prototype.forEach.call(d.querySelectorAll('b,strong'), function (n) { var p = n.previousSibling; while (p && !String(p.textContent).trim()) p = p.previousSibling; var x = n.nextSibling; if (!p && x && x.nodeType === 1 && (x.tagName === 'SPAN' ? String(x.textContent).trim() : !/^(B|STRONG|I|EM|U|SUB|SUP|A|CODE)$/.test(x.tagName))) mk(n); });
+      Array.prototype.forEach.call(d.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,tr,td,th,div,ul,ol,dl,dt,dd,table,caption,section,article,figure,figcaption,blockquote,summary,pre'), function (n) { mk(n, true); mk(n); });
+      mt = d.body ? d.body.textContent : ''; } catch (e) { mt = ''; }
+    txt = mt.split(M).join('');
+    var nrm = function (t) { return t.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '. ').replace(/([.!?…:;])\s*\.\s*/g, '$1 '); };
+    txt = nrm(txt);
     var raw = txt.split(/(?<=[.!?…])\s+/), out = [], buf = '';
     raw.forEach(function (p) { p = p.trim(); if (!p) return; buf = buf ? buf + ' ' + p : p; if (buf.length >= 45) { out.push(buf); buf = ''; } }); if (buf) out.push(buf);
     var res = []; out.forEach(function (sn) { while (sn.length > 260) { var k = sn.lastIndexOf(',', 240); if (k < 80) k = sn.lastIndexOf(' ', 240); if (k < 80) k = 240; res.push(sn.slice(0, k + 1).trim()); sn = sn.slice(k + 1).trim(); } if (sn) res.push(sn); });
-    return res.slice(0, 700);
+    res = res.slice(0, 700);
+    /* переносимо позначки на готові речення як '\n': лише між двома буквами/знаками без пробілу; якщо щось не зійдеться, речення лишається як було */
+    mt = nrm(mt.replace(/\u0001+/g, M).replace(/\s\u0001/g, function (m) { return m.charAt(0); }).replace(/\u0001(?=\s)|^\u0001|\u0001$/g, ''));
+    var j = 0;
+    return res.map(function (sn) {
+      var o = '', j0 = j, ok = true;
+      for (var i = 0; i < sn.length; i++) {
+        var c = sn.charAt(i), cut = false;
+        while (j < mt.length) { var m = mt.charAt(j); if (m === c || (c === ' ' && /\s/.test(m))) break; if (m === M) { if (o) cut = true; j++; } else if (/\s/.test(m)) j++; else { ok = false; break; } }
+        if (!ok || j >= mt.length) { ok = false; break; }
+        if (cut && !/[.,!?…:;)\]]/.test(c)) o += '\n'; o += c; j++;
+      }
+      if (!ok) { j = j0; return sn; } return o;
+    });
   }
+  /* текст для субтитрів і голосу пристрою: на місці злипання ставимо крапку або пробіл */
+  function subText(t) { return String(t || '').replace(/([.!?…:;,])?\n/g, function (m, p) { return p ? p + ' ' : '. '; }); }
+  /* ключ записаного голосу (voice/*.mp3) рахується з тексту без позначок, як і раніше */
+  function voiceKey(t) { return String(t || '').replace(/\n/g, ''); }
   function sections(html, sentences) {
     try {
       var d = new DOMParser().parseFromString(html, 'text/html'); Array.prototype.forEach.call(d.querySelectorAll('script,style,noscript,svg,img'), function (n) { n.remove(); });
@@ -6647,7 +6672,7 @@ window.__RB = RB;
           var b2 = modal(h);
           b2.addEventListener('click', function (ev) {
             var bt = ev.target.closest('button[data-p]'); if (!bt) return; var k = bt.getAttribute('data-p'), seen = {}, arr = [];
-            RB.toSentences(p[k]).forEach(function (sn) { if (!seen[sn]) { seen[sn] = 1; arr.push(sn); } });
+            RB.toSentences(p[k]).forEach(function (sn) { sn = sn.replace(/\n/g, ''); if (!seen[sn]) { seen[sn] = 1; arr.push(sn); } });
             save(arr, 'sentences_' + slug(ttl) + '_' + k + '.json');
           });
         }, function () { if (modalOpen) modal('<h3>' + esc(ttl) + '</h3><p class="muted">Тема недоступна.</p>'); });
@@ -6659,7 +6684,7 @@ window.__RB = RB;
           var it = list[i2++];
           if (!it) { save(Object.keys(all), 'sentences.json'); return; }
           var pp = document.getElementById('rxp'); if (pp) pp.textContent = 'Тема ' + i2 + ' з ' + list.length + '…';
-          NET.lectureParts(it.id).then(function (p) { RB.toSentences(p.lec || p.notes || p.deck || '').forEach(function (sn) { all[sn] = 1; }); next(); }, function () { next(); });
+          NET.lectureParts(it.id).then(function (p) { RB.toSentences(p.lec || p.notes || p.deck || '').forEach(function (sn) { all[sn.replace(/\n/g, '')] = 1; }); next(); }, function () { next(); });
         })();
       });
     }, function () { closeModal(); toast('Не вдалося отримати список тем.', 3500); });
