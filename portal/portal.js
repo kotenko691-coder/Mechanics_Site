@@ -1159,7 +1159,7 @@
     token: function () { return token; },
     who: function () {
       var st = me && me.student;
-      return { name: String((st && st.name) || 'Викладач').slice(0, 40), group: String((st && st.group) || '').slice(0, 12), owner: !!(me && me.isOwner), cam: me && me.cam !== undefined ? !!(me.isOwner || me.cam) : !!(me && me.isOwner) || !!(me && String(me.email || '').toLowerCase() === 'vladislavaneznaiko@gmail.com') };   // поки сервер не надсилає cam, діє попередній дозвіл
+      return { name: String((st && st.name) || 'Викладач').slice(0, 40), group: String((st && st.group) || '').slice(0, 12), owner: !!(me && me.isOwner), cam: !!(me && (me.isOwner || me.cam)) };
     },
     // теми для парт у кабінетах: назви лекцій і практичних групи поточного користувача
     lectures: function () {
