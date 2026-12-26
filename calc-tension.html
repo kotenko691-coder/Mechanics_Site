@@ -128,11 +128,11 @@
                 <h3>1. Геометрія стержнів</h3>
                 <div class="field">
                     <label for="alpha1">Кут стержня 1 (α₁):</label>
-                    <input type="number" id="alpha1" value="30" step="any" onchange="calculate()"> °
+                    <input type="number" id="alpha1" value="30" step="any" oninput="calculate()"> °
                 </div>
                 <div class="field">
                     <label for="alpha2">Кут стержня 2 (α₂):</label>
-                    <input type="number" id="alpha2" value="150" step="any" onchange="calculate()"> °
+                    <input type="number" id="alpha2" value="150" step="any" oninput="calculate()"> °
                 </div>
 
                 <h3>2. Зовнішні сили</h3>
@@ -188,9 +188,9 @@
             div.className = 'force-row';
             div.innerHTML = `
                 <label class="force-name"></label>
-                <input type="number" class="force-val" value="${valF}" step="any" onchange="calculate()"> кН
+                <input type="number" class="force-val" value="${valF}" step="any" oninput="calculate()"> кН
                 <label class="force-angle-name"></label>
-                <input type="number" class="force-deg" value="${valDeg}" step="any" onchange="calculate()"> °
+                <input type="number" class="force-deg" value="${valDeg}" step="any" oninput="calculate()"> °
                 <button class="btn-del" title="Видалити силу" onclick="removeForceRow(this)">✕</button>
             `;
             container.appendChild(div);
@@ -242,7 +242,8 @@
             const resContainer = document.getElementById('final-results-container');
 
             if (Math.abs(det) < 1e-6) {
-                resContainer.innerHTML = `<p class="calc-error">Помилка: стержні розташовані на одній лінії або паралельні (det = 0). Розв'язок неможливий.</p>`;
+                resContainer.innerHTML = `<p class="calc-error">Стержні лежать на одній прямій, тому вони не втримають вузол. Змініть один із кутів.</p>`;
+                drawSchema(alpha1, alpha2, forcesData, null, null);
                 return;
             }
 
@@ -255,7 +256,7 @@
             const card = (name, S) => `
                 <div class="${S >= 0 ? 'is-tension' : 'is-compression'}">
                     <span>Реакція стержня ${name} — ${S >= 0 ? 'РОЗТЯГ' : 'СТИСК'}</span>
-                    <b>${S.toFixed(2)} кН</b>
+                    <b>${S.toFixed(2).replace('.', ',').replace('-', '−')} кН</b>
                 </div>`;
 
             resContainer.innerHTML = `<div class="stats">${card(1, S1)}${card(2, S2)}</div>`;
@@ -302,10 +303,33 @@
                 ctx.lineTo(endX - headLen * Math.cos(angle + Math.PI / 6), endY - headLen * Math.sin(angle + Math.PI / 6));
                 ctx.fill();
 
-                if (label) {
-                    ctx.font = 'bold 12px Arial';
-                    ctx.fillText(label, endX + 6 * Math.cos(angle), endY + 6 * Math.sin(angle));
-                }
+                if (label) labels.push([label, endX, endY, angle, color]);
+            }
+
+            // Підписи малюємо останніми: кожен стає біля кінця своєї лінії й відсувається, якщо місце зайняте.
+            const labels = [], used = [[cx - 9, cy - 9, cx + 9, cy + 9]];
+            function drawLabels() {
+                ctx.font = 'bold 13px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                labels.forEach(([t, x, y, a, color]) => {
+                    const w = ctx.measureText(t).width + 8;
+                    let lx = x + Math.cos(a) * (w / 2 + 6), ly = y + Math.sin(a) * 14, b;
+                    lx = Math.max(w / 2 + 2, Math.min(canvas.width - w / 2 - 2, lx));
+                    const step = Math.sin(a) > 0.05 ? 8 : -8;
+                    for (let i = 0; i < 14; i++) {
+                        b = [lx - w / 2, ly - 9, lx + w / 2, ly + 9];
+                        if (!used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) break;
+                        ly += step;
+                    }
+                    used.push(b);
+                    ctx.lineWidth = 4;
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = 'rgba(255,255,255,.92)';
+                    ctx.strokeText(t, lx, ly);
+                    ctx.fillStyle = color;
+                    ctx.fillText(t, lx, ly);
+                });
             }
 
             function drawRodWithReaction(deg, S_val, labelName) {
@@ -326,19 +350,24 @@
                 ctx.fill();
                 ctx.stroke();
 
-                const arrowLen = 55;
+                // Підпис стержня стоїть за його вільним кінцем.
+                const out = Math.atan2(ry - cy, rx - cx);
+                used.push([rx - 8, ry - 8, rx + 8, ry + 8]);
+                if (S_val === null) { labels.push([labelName, rx + 6 * Math.cos(out), ry + 6 * Math.sin(out), out, '#7f8c8d']); return; }
+                const arrowLen = 60;
                 const color = S_val >= 0 ? '#27ae60' : '#e67e22';
                 const textState = S_val >= 0 ? 'розтяг' : 'стиск';
 
                 if (S_val >= 0) {
                     const ex = cx + arrowLen * Math.cos(rad);
                     const ey = cy - arrowLen * Math.sin(rad);
-                    drawArrow(cx, cy, ex, ey, color, `${labelName} = ${Math.abs(S_val).toFixed(1)} кН (${textState})`);
+                    drawArrow(cx, cy, ex, ey, color, '');
                 } else {
                     const sx = cx + arrowLen * Math.cos(rad);
                     const sy = cy - arrowLen * Math.sin(rad);
-                    drawArrow(sx, sy, cx, cy, color, `${labelName} = ${Math.abs(S_val).toFixed(1)} кН (${textState})`);
+                    drawArrow(sx, sy, cx + 8 * Math.cos(rad), cy - 8 * Math.sin(rad), color, '');
                 }
+                labels.push([`${labelName} = ${Math.abs(S_val).toFixed(1).replace('.', ',')} кН, ${textState}`, rx + 8 * Math.cos(out), ry + 8 * Math.sin(out), out, color]);
             }
 
             drawRodWithReaction(alpha1, S1, 'S₁');
@@ -351,13 +380,14 @@
                 const ex = cx + vecLen * Math.cos(rad);
                 const ey = cy - vecLen * Math.sin(rad);
 
-                drawArrow(cx, cy, ex, ey, '#e74c3c', `F${sub(index + 1)} = ${item.F} кН`);
+                drawArrow(cx, cy, ex, ey, '#e74c3c', `F${sub(index + 1)} = ${String(item.F).replace('.', ',')} кН`);
             });
 
             ctx.fillStyle = '#2c3e50';
             ctx.beginPath();
             ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
             ctx.fill();
+            drawLabels();
         }
 
         window.onload = calculate;

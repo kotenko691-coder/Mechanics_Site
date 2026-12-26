@@ -23,6 +23,20 @@
     return Math.round(info.max - (info.max - info.min) * (sec - 60) / Math.max(1, info.limit - 60));
   }
 
+  // Числа кімнати дає сервер, у кожного студента вони свої. Якщо сервер їх не прислав, лишаються ці.
+  var VARS = { z1: { F: 12, a: 2, L: 6 }, z2: { F: 12, b: 4, h: 3 }, z3: { w1: 8, h1: 2, w2: 2, h2: 4 }, z4: { m: 4, s: 20, l: 2 }, z5: { k: 2, m: 2, d: 7, an: 26 } };
+  function nf(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
+  function balls(n) { var a = n % 10, b = n % 100; return n + (a === 1 && b !== 11 ? ' бал' : a > 1 && a < 5 && (b < 12 || b > 14) ? ' бали' : ' балів'); }
+  // що сказати після неправильного коду: скільки спроб без штрафу лишилось, скільки балів знято, скільки чекати
+  function missText(r, base) {
+    if (!r || r.misses == null) return base;
+    if (r.paused) return 'Замок тимчасово заблоковано. Спробуйте через ' + r.wait + ' с, а поки перевірте розрахунок.';
+    if (r.misses < r.free) return base + ' Спроб без штрафу лишилось: ' + (r.free - r.misses) + '.';
+    var w = ' Наступна спроба через ' + r.wait + ' с.';
+    if (r.misses === r.free) return base + ' Далі кожен неправильний код знімає ' + balls(r.cost) + '.' + w;
+    return base + ' Знято ' + balls(r.cost) + ', усього ' + r.lost + '.' + w;
+  }
+
   /* ---------- оболонка: таймер, підписи, результат ---------- */
   function run(box, info, ctx) {
     box.innerHTML =
@@ -48,7 +62,8 @@
       var e = elapsed();
       if (e > info.limit && !expiring && !info.owner) { expire(); return; }
       timeEl.textContent = mmss(e);
-      ptsEl.textContent = pointsNow(info, e);
+      var pn = pointsNow(info, e);
+      ptsEl.textContent = Math.max(Math.min(info.min, pn), pn - (info.lost || 0));
       box.classList.toggle('tk-late', e > 60);
     }
     var expiring = false;
@@ -95,7 +110,11 @@
       close: function () { modal.hidden = true; mbody.innerHTML = ''; },
       stop: function () { stopped = true; clearInterval(timer); },
       stage: box.querySelector('.tk-stage'),
-      submit: ctx.submit
+      vars: info.vars || VARS[info.id] || {},
+      submit: function (code) {
+        return ctx.submit(code).then(function (r) { if (r && r.lost != null) { info.lost = r.lost; tick(); } return r; });
+      },
+      miss: missText
     };
     box.querySelector('.tk-x').addEventListener('click', api.close);
     modal.addEventListener('click', function (e) { if (e.target === modal) api.close(); });
@@ -108,6 +127,7 @@
         (r.expired ? '<h3>Час вийшов</h3>' : '<h3>Готово!</h3>') +
         '<p class="tk-res">' + (r.expired ? 'Ліміт: ' : 'Ваш час: ') + '<b>' + mmss(r.seconds) + '</b></p>' +
         '<p class="tk-res">Бали: <b>' + r.points + '</b></p>' +
+        (r.lost ? '<p class="muted">За неправильні коди знято ' + balls(r.lost) + '.</p>' : '') +
         (r.preview ? '<p class="muted">Це тестовий прохід викладача: бали не записано.</p>' : '<p class="muted">Бали вже в рейтингу. Повторно за цей квест бали не нараховуються.</p>') +
         '<button type="button" class="btn" data-act="list">До списку завдань</button>');
       card.querySelector('[data-act="list"]').addEventListener('click', function () { ctx.back(); });
@@ -211,17 +231,18 @@
       halo.setAttribute('opacity', on ? '0' : '0.25');
     }
 
+    var V = g.vars, FX = 60 + 300 * V.a / V.L;
     function beamSvg(showF) {
-      return '<svg viewBox="0 0 420 200" class="tk-beam" role="img" aria-label="Балка на двох опорах, довжина 6 м">' +
+      return '<svg viewBox="0 0 420 200" class="tk-beam" role="img" aria-label="Балка на двох опорах, довжина ' + nf(V.L) + ' м">' +
         '<rect x="60" y="92" width="300" height="10" fill="#cfd9e6" stroke="' + INK + '" stroke-width="2"/>' +
         '<polygon points="60,102 46,128 74,128" fill="#fff" stroke="' + INK + '" stroke-width="2"/><line x1="40" y1="130" x2="80" y2="130" stroke="' + INK + '" stroke-width="3"/>' +
         '<polygon points="360,102 346,124 374,124" fill="#fff" stroke="' + INK + '" stroke-width="2"/><circle cx="360" cy="128" r="4" fill="#fff" stroke="' + INK + '" stroke-width="2"/><line x1="340" y1="134" x2="380" y2="134" stroke="' + INK + '" stroke-width="3"/>' +
-        (showF ? '<line x1="160" y1="30" x2="160" y2="88" stroke="#b5392b" stroke-width="4"/><polygon points="160,92 153,76 167,76" fill="#b5392b"/><text x="160" y="22" text-anchor="middle" font-size="15" font-weight="700" fill="#b5392b">F = 12 кН</text>' +
-          '<line x1="60" y1="166" x2="160" y2="166" stroke="' + INK + '" stroke-width="1.5"/><line x1="60" y1="160" x2="60" y2="172" stroke="' + INK + '" stroke-width="1.5"/><line x1="160" y1="160" x2="160" y2="172" stroke="' + INK + '" stroke-width="1.5"/><text x="110" y="182" text-anchor="middle" font-size="13" fill="' + INK + '">2 м</text>'
-          : '<text x="160" y="60" text-anchor="middle" font-size="22" fill="#9aa5b4">? ? ?</text>') +
+        (showF ? '<line x1="' + FX + '" y1="30" x2="' + FX + '" y2="88" stroke="#b5392b" stroke-width="4"/><polygon points="' + FX + ',92 ' + (FX - 7) + ',76 ' + (FX + 7) + ',76" fill="#b5392b"/><text x="' + FX + '" y="22" text-anchor="middle" font-size="15" font-weight="700" fill="#b5392b">F = ' + nf(V.F) + ' кН</text>' +
+          '<line x1="60" y1="166" x2="' + FX + '" y2="166" stroke="' + INK + '" stroke-width="1.5"/><line x1="60" y1="160" x2="60" y2="172" stroke="' + INK + '" stroke-width="1.5"/><line x1="' + FX + '" y1="160" x2="' + FX + '" y2="172" stroke="' + INK + '" stroke-width="1.5"/><text x="' + (60 + FX) / 2 + '" y="182" text-anchor="middle" font-size="13" fill="' + INK + '">' + nf(V.a) + ' м</text>'
+          : '<text x="210" y="60" text-anchor="middle" font-size="22" fill="#9aa5b4">? ? ?</text>') +
         '<text x="60" y="152" text-anchor="middle" font-size="16" font-weight="700" fill="' + INK + '">A</text><text x="360" y="152" text-anchor="middle" font-size="16" font-weight="700" fill="' + INK + '">B</text>' +
         '<line x1="60" y1="190" x2="360" y2="190" stroke="' + INK + '" stroke-width="1.5"/><line x1="60" y1="184" x2="60" y2="196" stroke="' + INK + '" stroke-width="1.5"/><line x1="360" y1="184" x2="360" y2="196" stroke="' + INK + '" stroke-width="1.5"/>' +
-        '<text x="210" y="188" text-anchor="middle" font-size="13" fill="' + INK + '" style="paint-order:stroke" stroke="#fff" stroke-width="4">6 м</text></svg>';
+        '<text x="210" y="188" text-anchor="middle" font-size="13" fill="' + INK + '" style="paint-order:stroke" stroke="#fff" stroke-width="4">' + nf(V.L) + ' м</text></svg>';
     }
 
     function openKeypad() {
@@ -245,7 +266,7 @@
           busy = true; msg.textContent = 'Перевіряємо…';
           g.submit(code).then(function (r) {
             busy = false;
-            if (!r.correct) { msg.textContent = 'Замок не відкрився. Перевірте розрахунок.'; code = ''; show(); return; }
+            if (!r.correct) { msg.textContent = g.miss(r, 'Замок не відкрився. Перевірте розрахунок.'); code = ''; show(); return; }
             opened = true;
             g.close();
             unlockFinale(r);
@@ -284,7 +305,7 @@
       clock: function () {
         if (foundLoad) { g.say('Годинник іде: ' + mmss(g.elapsed()) + ' з початку завдання. Чим швидше, тим більше балів.'); return; }
         foundLoad = true;
-        g.modal('<h3>Годинник</h3><p>За маятником приклеєна записка:</p><div class="tk-note"><p><b>«Навантаження на балку: сила 12 кН, прикладена на відстані 2 м від опори A».</b></p></div>');
+        g.modal('<h3>Годинник</h3><p>За маятником приклеєна записка:</p><div class="tk-note"><p><b>«Навантаження на балку: сила ' + nf(V.F) + ' кН, прикладена на відстані ' + nf(V.a) + ' м від опори A».</b></p></div>');
       },
       gears: function () {
         if (hasKey) { g.say('Шестерні як шестерні. Ключик ви вже забрали.'); return; }
@@ -293,7 +314,7 @@
       },
       poster: function () {
         g.modal('<h3>Креслення на стіні</h3>' + beamSvg(foundLoad) +
-          '<p>Балка лежить на двох опорах: A (шарнірно-нерухома) і B (шарнірно-рухома). Довжина балки 6 м.</p>' +
+          '<p>Балка лежить на двох опорах: A (шарнірно-нерухома) і B (шарнірно-рухома). Довжина балки ' + nf(V.L) + ' м.</p>' +
           (foundLoad ? '' : '<p class="muted">Значення сили й де вона прикладена затерті. Хтось, мабуть, записав їх окремо.</p>'));
       },
       toolbox: function () {
@@ -368,18 +389,18 @@
     var svg = g.stage.querySelector('svg');
     g.say('Ви на будмайданчику. Ворота замкнені кодовим замком. Огляньте все навколо.');
 
+    var V = g.vars;
     function beam(showF) {
-      return '<svg viewBox="0 0 360 230" class="tk-beam" role="img" aria-label="Кронштейн: горизонтальний стержень 4 м, висота 3 м">' +
-        '<rect x="30" y="20" width="14" height="190" fill="#9aa7b2"/><line x1="44" y1="40" x2="44" y2="190" stroke="#555" stroke-width="2"/>' +
-        '<line x1="44" y1="50" x2="260" y2="50" stroke="' + INK + '" stroke-width="5"/>' +
-        '<line x1="44" y1="170" x2="260" y2="50" stroke="' + INK + '" stroke-width="5"/>' +
-        '<circle cx="260" cy="50" r="6" fill="#fff" stroke="' + INK + '" stroke-width="2"/>' +
-        (showF ? '<line x1="260" y1="56" x2="260" y2="120" stroke="#b5392b" stroke-width="4"/><polygon points="260,124 253,108 267,108" fill="#b5392b"/><text x="272" y="100" font-size="14" font-weight="700" fill="#b5392b">F = 12 кН</text>'
-          : '<line x1="260" y1="56" x2="260" y2="120" stroke="#b5392b" stroke-width="4"/><polygon points="260,124 253,108 267,108" fill="#b5392b"/><text x="272" y="100" font-size="16" font-weight="700" fill="#9aa5b4">F = ?</text>') +
-        '<text x="150" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="' + INK + '">1 (горизонтальний)</text>' +
-        '<text x="165" y="146" text-anchor="middle" font-size="13" font-weight="700" fill="' + INK + '" transform="rotate(-29 165 146)">2 (похилий)</text>' +
-        '<line x1="44" y1="205" x2="260" y2="205" stroke="' + INK + '" stroke-width="1.5"/><text x="152" y="222" text-anchor="middle" font-size="13" fill="' + INK + '">4 м</text>' +
-        '<line x1="14" y1="50" x2="14" y2="170" stroke="' + INK + '" stroke-width="1.5"/><text x="8" y="115" font-size="13" fill="' + INK + '" transform="rotate(-90 8 115)">3 м</text></svg>';
+      var k = Math.min(216 / V.b, 120 / V.h), X = 44 + V.b * k, Y = 50 + V.h * k, an = Math.atan2(Y - 50, X - 44) * 180 / Math.PI, mx = (44 + X) / 2, my = (50 + Y) / 2;
+      var L = function (x1, y1, x2, y2, c, w) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + c + '" stroke-width="' + w + '"/>'; };
+      return '<svg viewBox="0 0 360 230" class="tk-beam" role="img" aria-label="Кронштейн: горизонтальний стержень ' + nf(V.b) + ' м, висота ' + nf(V.h) + ' м">' +
+        '<rect x="30" y="20" width="14" height="' + (Y + 20 - 20) + '" fill="#9aa7b2"/>' + L(44, 40, 44, Y + 20, '#555', 2) + L(44, 50, X, 50, INK, 5) + L(44, Y, X, 50, INK, 5) +
+        '<circle cx="' + X + '" cy="50" r="6" fill="#fff" stroke="' + INK + '" stroke-width="2"/>' +
+        L(X, 56, X, 120, '#b5392b', 4) + '<polygon points="' + X + ',124 ' + (X - 7) + ',108 ' + (X + 7) + ',108" fill="#b5392b"/><text x="' + (X + 12) + '" y="100" font-size="' + (showF ? 14 : 16) + '" font-weight="700" fill="' + (showF ? '#b5392b' : '#9aa5b4') + '">F = ' + (showF ? nf(V.F) + ' кН' : '?') + '</text>' +
+        '<text x="' + (X + 14) + '" y="42" font-size="13" font-weight="700" fill="' + INK + '">1 (горизонт.)</text>' +
+        '<text x="' + mx + '" y="' + (my + 18) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + INK + '" transform="rotate(' + (-an) + ' ' + mx + ' ' + my + ')">2 (похилий)</text>' +
+        L(44, Y + 34, X, Y + 34, INK, 1.5) + L(44, Y + 28, 44, Y + 40, INK, 1.5) + L(X, Y + 28, X, Y + 40, INK, 1.5) + '<text x="' + mx + '" y="' + (Y + 51) + '" text-anchor="middle" font-size="13" fill="' + INK + '">' + nf(V.b) + ' м</text>' +
+        L(16, 50, 16, Y, INK, 1.5) + L(10, 50, 22, 50, INK, 1.5) + L(10, Y, 22, Y, INK, 1.5) + '<text x="10" y="' + my + '" text-anchor="middle" font-size="13" fill="' + INK + '" transform="rotate(-90 10 ' + my + ')">' + nf(V.h) + ' м</text></svg>';
     }
 
     function openKeypad() {
@@ -399,7 +420,7 @@
           g.submit(code).then(function (r) {
             busy = false;
             if (r.expired) { return; }
-            if (!r.correct) { msg.textContent = 'Замок не відкрився. Перевірте розрахунок.'; code = ''; showCode(); return; }
+            if (!r.correct) { msg.textContent = g.miss(r, 'Замок не відкрився. Перевірте розрахунок.'); code = ''; showCode(); return; }
             opened = true; g.close();
             svg.querySelector('.tk-led').textContent = 'OPEN';
             svg.querySelector('.tk-gate').classList.add('tk-slide');
@@ -418,7 +439,7 @@
       crane: function () {
         if (foundLoad) { g.say('Кран тримає плиту. Її вага вже відома.'); return; }
         foundLoad = true;
-        g.modal('<h3>Кран</h3><p>На плиті, що висить на гаку, бирка:</p><div class="tk-note"><p><b>«Вага вантажу 12 кН»</b></p></div><p>Така сама сила діє на вузол кронштейна на щиті.</p>');
+        g.modal('<h3>Кран</h3><p>На плиті, що висить на гаку, бирка:</p><div class="tk-note"><p><b>«Вага вантажу ' + nf(V.F) + ' кН»</b></p></div><p>Така сама сила діє на вузол кронштейна на щиті.</p>');
       },
       helmet: function () {
         knowsCode = true;
@@ -437,7 +458,7 @@
           '<p>Вертикаль: <b>N<sub>2</sub> · sin α = F</b>. Горизонталь: <b>N<sub>1</sub> = N<sub>2</sub> · cos α</b>.</p></div>');
       },
       board: function () {
-        g.modal('<h3>Щит із кресленням</h3>' + beam(foundLoad) + '<p>Кронштейн: горизонтальний стержень 1 завдовжки 4 м, висота кріплення похилого стержня 2 дорівнює 3 м.</p>' +
+        g.modal('<h3>Щит із кресленням</h3>' + beam(foundLoad) + '<p>Кронштейн: горизонтальний стержень 1 завдовжки ' + nf(V.b) + ' м, висота кріплення похилого стержня 2 дорівнює ' + nf(V.h) + ' м.</p>' +
           (foundLoad ? '' : '<p class="muted">Сили у вузлі на кресленні не вказано. Хтось має знати вагу вантажу.</p>'));
       },
       gate: function () {
@@ -492,11 +513,13 @@
     var svg = g.stage.querySelector('svg');
     g.say('Лабораторія. Шафа з кодовим замком не відкривається. Огляньте все.');
 
+    var V = g.vars;
     function plateSvg() {
+      var k = Math.min(200 / V.w1, 150 / (V.h1 + V.h2)), P = function (x, y) { return x * k + ',' + (150 - y * k); };
       return '<svg viewBox="0 0 300 190" class="tk-beam" role="img" aria-label="Г-подібна пластина без розмірів">' +
-        '<g transform="translate(50 15)"><polygon points="0,150 200,150 200,100 50,100 50,0 0,0" fill="#cfd9e6" stroke="' + INK + '" stroke-width="3"/>' +
+        '<g transform="translate(50 15)"><polygon points="' + [P(0, 0), P(V.w1, 0), P(V.w1, V.h1), P(V.w2, V.h1), P(V.w2, V.h1 + V.h2), P(0, V.h1 + V.h2)].join(' ') + '" fill="#cfd9e6" stroke="' + INK + '" stroke-width="3"/>' +
         '<circle cx="0" cy="150" r="3.5" fill="#b5392b"/><text x="-8" y="164" font-size="12" font-weight="700" fill="#b5392b" text-anchor="end">0</text>' +
-        '<text x="100" y="128" text-anchor="middle" font-size="12" fill="' + INK + '">1</text><text x="25" y="55" text-anchor="middle" font-size="12" fill="' + INK + '">2</text></g></svg>';
+        '<text x="' + V.w1 * k / 2 + '" y="' + (154 - V.h1 * k / 2) + '" text-anchor="middle" font-size="12" fill="' + INK + '">1</text><text x="' + V.w2 * k / 2 + '" y="' + (154 - (V.h1 + V.h2 / 2) * k) + '" text-anchor="middle" font-size="12" fill="' + INK + '">2</text></g></svg>';
     }
 
     function openKeypad() {
@@ -516,7 +539,7 @@
           g.submit(code).then(function (r) {
             busy = false;
             if (r.expired) { return; }
-            if (!r.correct) { msg.textContent = 'Замок не відкрився. Перевірте розрахунок.'; code = ''; showCode(); return; }
+            if (!r.correct) { msg.textContent = g.miss(r, 'Замок не відкрився. Перевірте розрахунок.'); code = ''; showCode(); return; }
             opened = true; g.close();
             svg.querySelector('.tk-led').textContent = 'OPEN';
             svg.querySelector('.tk-locker-in').setAttribute('opacity', '1');
@@ -559,8 +582,8 @@
       model: function () {
         if (!hasRuler) { g.say('Це модель пластини. Розміри на око не визначити, потрібна лінійка.'); return; }
         g.modal('<h3>Вимірювання моделі</h3><p>Ви приклали лінійку до моделі й записали:</p><div class="tk-note">' +
-          '<p>Частина 1 (нижня): довжина <b>8 дм</b>, висота <b>2 дм</b>.</p>' +
-          '<p>Частина 2 (вертикальна): ширина <b>2 дм</b>, висота <b>4 дм</b>. Вона стоїть на частині 1 біля лівого краю.</p></div>');
+          '<p>Частина 1 (нижня): довжина <b>' + V.w1 + ' дм</b>, висота <b>' + V.h1 + ' дм</b>.</p>' +
+          '<p>Частина 2 (вертикальна): ширина <b>' + V.w2 + ' дм</b>, висота <b>' + V.h2 + ' дм</b>. Вона стоїть на частині 1 біля лівого краю.</p></div>');
       },
       tools: function () {
         if (noteFound) { g.say('Під ящиком більше нічого немає.'); return; }
@@ -637,7 +660,7 @@
           g.submit(code).then(function (r) {
             busy = false;
             if (r.expired) { return; }
-            if (!r.correct) { msg.textContent = 'Пульт не відповідає. Перевірте розрахунок.'; code = ''; showCode(); return; }
+            if (!r.correct) { msg.textContent = g.miss(r, 'Пульт не відповідає. Перевірте розрахунок.'); code = ''; showCode(); return; }
             opened = true; g.close();
             svg.querySelector('.tk-led').textContent = 'OK';
             svg.querySelector('.tk-lift').classList.add('tk-up');
@@ -655,11 +678,11 @@
     var ACT = {
       crate: function () {
         knowsMass = true;
-        g.modal('<h3>Ящик</h3><p>На бирці написано:</p><div class="tk-note"><p><b>«Маса 4 т»</b></p></div>');
+        g.modal('<h3>Ящик</h3><p>На бирці написано:</p><div class="tk-note"><p><b>«Маса ' + nf(g.vars.m) + ' т»</b></p></div>');
       },
       rod: function () {
         if (!hasCaliper) { g.say('Сталевий стержень, на якому висить ящик. Розміри перерізу на око не визначити, потрібен штангенциркуль.'); return; }
-        g.modal('<h3>Вимірювання стержня</h3><p>Ви виміряли стержень штангенциркулем і рулеткою:</p><div class="tk-note"><p>Переріз квадратний, сторона <b>20 мм</b>.</p><p>Довжина стержня <b>2 м</b>.</p></div>');
+        g.modal('<h3>Вимірювання стержня</h3><p>Ви виміряли стержень штангенциркулем і рулеткою:</p><div class="tk-note"><p>Переріз квадратний, сторона <b>' + g.vars.s + ' мм</b>.</p><p>Довжина стержня <b>' + nf(g.vars.l) + ' м</b>.</p></div>');
       },
       drawer: function () {
         if (drawerOpen) { g.say(hasCaliper ? 'Шухляда порожня. Штангенциркуль вже у вас.' : 'Шухляда відчинена.'); return; }
@@ -695,5 +718,5 @@
     });
   };
 
-  window.PortalTasks = { run: run, scenes: SCENES, mmss: mmss, pointsNow: pointsNow };
+  window.PortalTasks = { nf: nf, run: run, scenes: SCENES, mmss: mmss, pointsNow: pointsNow };
 })();

@@ -13,6 +13,8 @@
     var has = { supports: false, weight: false, plumb: false };
     var digit = { bridge: null, seesaw: null, plate: null, ramp: null };
     var opened = false;
+    var V = g.vars, KP = V.k * V.m, TEN = Math.floor(V.an / 10);
+    var HEAVY = { 2: 'удвічі', 3: 'утричі', 4: 'учетверо', 5: 'уп’ятеро' }[V.k], TENW = ['', 'десять', 'двадцять', 'тридцять'][TEN];
     var ORDER = ['bridge', 'seesaw', 'plate', 'ramp'];
 
     function code() { return ORDER.map(function (k) { return digit[k] === null ? '' : digit[k]; }).join(''); }
@@ -144,17 +146,17 @@
     function seesawModal() {
       if (!has.weight) { g.say('На гойдалці сидить важкий вантаж, а зрівноважити його нічим. Потрібна гирька.'); return; }
       var pos = 0;
-      var html = '<h3>Лабораторна гойдалка</h3><p>Праворуч, біля позначки 2, закріплений важкий вантаж: він удвічі важчий за вашу гирьку. Ставте гирьку на ліве плече в позначки 1…6 і дивіться, куди хилиться гойдалка. Зрівноважте її.</p>' +
+      var html = '<h3>Лабораторна гойдалка</h3><p>Праворуч, біля позначки ' + V.m + ', закріплений важкий вантаж: він ' + HEAVY + ' важчий за вашу гирьку. Ставте гирьку на ліве плече в позначки 1…6 і дивіться, куди хилиться гойдалка. Зрівноважте її.</p>' +
         '<svg viewBox="0 0 340 170" class="st-pic st-wide st-ssvg"></svg>' +
         '<div class="st-row">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button type="button" class="st-opt" data-p="' + n + '">' + n + '</button>'; }).join('') + '</div><p class="kp-msg st-smsg">Оберіть позначку.</p>';
       var body = g.modal(html);
       function paint(p) {
-        var tilt = p === 0 ? 0 : (p * 1 - 2 * 2); // момент гирьки мінус момент вантажу
+        var tilt = p === 0 ? 0 : (p - KP); // момент гирьки мінус момент вантажу
         var ang = -Math.max(-14, Math.min(14, tilt * 5)); // ліва сторона важча: вона йде вниз (проти годинникової)
         var s = '<g transform="rotate(' + ang + ' 170 100)"><rect x="20" y="94" width="300" height="12" fill="#c28b4c" stroke="' + INK + '" stroke-width="2"/>';
         for (var k = 1; k <= 6; k++) s += '<line x1="' + (170 - k * 24) + '" y1="94" x2="' + (170 - k * 24) + '" y2="106" stroke="' + INK + '" stroke-width="2"/><text x="' + (170 - k * 24) + '" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="' + INK + '">' + k + '</text>';
         for (k = 1; k <= 6; k++) s += '<text x="' + (170 + k * 24) + '" y="124" text-anchor="middle" font-size="12" fill="#889">' + k + '</text>';
-        s += '<rect x="' + (170 + 2 * 24 - 15) + '" y="64" width="30" height="30" fill="#4a5568" stroke="' + INK + '" stroke-width="2"/><text x="' + (170 + 48) + '" y="84" text-anchor="middle" font-size="11" fill="#fff">2m</text>';
+        s += '<rect x="' + (170 + V.m * 24 - 15) + '" y="64" width="30" height="30" fill="#4a5568" stroke="' + INK + '" stroke-width="2"/><text x="' + (170 + V.m * 24) + '" y="84" text-anchor="middle" font-size="11" fill="#fff">' + V.k + 'm</text>';
         if (p) s += '<rect x="' + (170 - p * 24 - 9) + '" y="76" width="18" height="18" fill="#a0aec0" stroke="' + INK + '" stroke-width="2"/><text x="' + (170 - p * 24) + '" y="89" text-anchor="middle" font-size="11" fill="' + INK + '">m</text>';
         s += '</g><polygon points="170,106 150,150 190,150" fill="#fff" stroke="' + INK + '" stroke-width="3"/>';
         body.querySelector('.st-ssvg').innerHTML = s;
@@ -164,7 +166,7 @@
         var b = e.target.closest('button[data-p]'); if (!b) return;
         var p = +b.getAttribute('data-p'), m = body.querySelector('.st-smsg');
         paint(p);
-        var d = p - 4;
+        var d = p - KP;
         if (d < 0) m.textContent = 'Гойдалка хилиться вправо: гирька надто близько до опори, її момент замалий.';
         else if (d > 0) m.textContent = 'Гойдалка хилиться вліво: гирька надто далеко, її момент завеликий.';
         else {
@@ -195,7 +197,7 @@
           var dx = C.x - p[1], dy = C.y - p[2], len = Math.sqrt(dx * dx + dy * dy), t = 1.3;
           s += '<line x1="' + X(p[1]) + '" y1="' + Y(p[2]) + '" x2="' + X(p[1] + dx * t) + '" y2="' + Y(p[2] + dy * t) + '" stroke="' + BLUE + '" stroke-width="2.5" stroke-dasharray="6 4"/>';
         });
-        if (picked.length >= 2) s += '<circle cx="' + X(C.x) + '" cy="' + Y(C.y) + '" r="9" fill="none" stroke="' + RED + '" stroke-width="3"/><text x="' + (X(C.x) + 14) + '" y="' + (Y(C.y) + 4) + '" font-size="26" font-weight="700" fill="' + RED + '">7</text>';
+        if (picked.length >= 2) s += '<circle cx="' + X(C.x) + '" cy="' + Y(C.y) + '" r="9" fill="none" stroke="' + RED + '" stroke-width="3"/><text x="' + (X(C.x) + 14) + '" y="' + (Y(C.y) + 4) + '" font-size="26" font-weight="700" fill="' + RED + '">' + V.d + '</text>';
         body.querySelector('.st-psvg').innerHTML = s;
       }
       paint();
@@ -205,8 +207,8 @@
         paint();
         var m = body.querySelector('.st-pmsg');
         if (picked.length < 2) { m.textContent = 'Виска показала першу вертикаль. Підвісьте пластину ще за одну точку.'; return; }
-        m.textContent = 'Дві вертикалі перетнулися: це центр ваги. Зверніть увагу, він лежить поза металом, у «куті» літери. На цьому місці на пластині нанесена цифра 7.';
-        got('plate', 7, 'Центр ваги пластини знайдено. На місці перетину виска показала цифру 7. Це третя цифра коду.');
+        m.textContent = 'Дві вертикалі перетнулися: це центр ваги. Зверніть увагу, він лежить поза металом, у «куті» літери. На цьому місці на пластині нанесена цифра ' + V.d + '.';
+        got('plate', V.d, 'Центр ваги пластини знайдено. На місці перетину виска показала цифру ' + V.d + '. Це третя цифра коду.');
       };
     }
 
@@ -234,12 +236,12 @@
       paint(0, false);
       r.addEventListener('input', function () {
         var a = +r.value;
-        if (!slid && a > 26) { slid = true; }
+        if (!slid && a >= V.an) { slid = true; }
         paint(a, slid);
         var m = body.querySelector('.st-rmsg');
         if (slid) {
-          m.textContent = 'Ящик поїхав! Це сталося між цифрами 2 і 3 на шкалі, тобто дошка була нахилена на двадцять з чимось градусів.';
-          got('ramp', 2, 'Ящик почав ковзати біля цифри 2 (двадцять із чимось градусів). Це четверта цифра коду.');
+          m.textContent = 'Ящик поїхав! Це сталося між цифрами ' + TEN + ' і ' + (TEN + 1) + ' на шкалі, тобто дошка була нахилена на ' + TENW + ' з чимось градусів.';
+          got('ramp', TEN, 'Ящик почав ковзати біля цифри ' + TEN + ' (' + TENW + ' із чимось градусів). Це четверта цифра коду.');
         } else m.textContent = a > 0 ? 'Тертя ще тримає ящик.' : '';
       });
     }
@@ -268,7 +270,7 @@
           g.submit(code4).then(function (r) {
             busy = false;
             if (r.expired) return;
-            if (!r.correct) { msg.textContent = 'Замок не відкрився. Перевірте, чи кожен дослід виконано правильно.'; code4 = ''; show(); return; }
+            if (!r.correct) { msg.textContent = g.miss(r, 'Замок не відкрився. Перевірте, чи кожен дослід виконано правильно.'); code4 = ''; show(); return; }
             opened = true; g.close();
             svg.querySelector('.st-door-open').setAttribute('opacity', '1');
             svg.querySelector('.st-led').textContent = 'OPEN';

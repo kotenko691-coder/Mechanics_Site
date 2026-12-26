@@ -110,10 +110,13 @@ AUD.stern=function(p){
   var a=A[i]*rad,ex=cx+len*Math.cos(a),ey=cy-len*Math.sin(a);
   g+=LN(cx,cy,ex,ey,C.ink,5);
   g+='<circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="9" fill="#fff" stroke="'+C.ink+'" stroke-width="2"/>';
-  var tx=cx+(len+26)*Math.cos(a),ty=cy-(len+26)*Math.sin(a);
-  g+=TX(tx.toFixed(1),(ty+5).toFixed(1),"стержень "+(i+1),C.ink,"middle",13,true);
-  var mx=cx+(len*0.55)*Math.cos(a),my=cy-(len*0.55)*Math.sin(a)-10;
-  g+=TX(mx.toFixed(1),my.toFixed(1),fm(A[i],0)+"°",C.blue,"middle",13,true);
+  // підпис стержня стоїть за шарніром, а кут збоку від стержня: лінії їх не перекреслюють
+  var ca=Math.cos(a),sa=Math.sin(a),side=Math.abs(ca)>0.3;
+  var tx=side?ex+(ca>0?15:-15):ex,ty=side?ey-sa*8:ey-(sa>0?20:-20);
+  g+=TX(tx.toFixed(1),(ty+5).toFixed(1),"стержень "+(i+1),C.ink,side?(ca>0?"start":"end"):"middle",13,true);
+  var nx=-sa,ny=-ca;if(ny>0||(Math.abs(ny)<0.05&&nx*ca<0)){nx=-nx;ny=-ny}
+  var of=11+9*Math.abs(nx),mx=cx+(len*0.55)*ca+nx*of,my=cy-(len*0.55)*sa+ny*of;
+  g+=TX(mx.toFixed(1),(my+5).toFixed(1),fm(A[i],0)+"°",C.blue,"middle",13,true);
  }
  g+='<circle cx="'+cx+'" cy="'+cy+'" r="8" fill="'+C.ink+'"/>'+TX(cx+14,cy+22,"вузол",C.ink,"start",12);
  var b=p.b*rad,fx=cx+95*Math.cos(b),fy=cy-95*Math.sin(b);

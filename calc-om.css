@@ -116,3 +116,10 @@
 }
 .verdict.ok { background: #e6f6ea; border-left: 6px solid #27ae60; color: #14532d; }
 .verdict.bad { background: #fdecea; border-left: 6px solid #b42318; color: #7a1b13; }
+
+/* телефон: таблиця результатів уміщується в екран */
+@media (max-width: 640px) {
+    .calc-grid { grid-template-columns: minmax(0, 1fr); }
+    .res-table { font-size: 13px; }
+    .res-table th, .res-table td { padding: 6px 5px; }
+}

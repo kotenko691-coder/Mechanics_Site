@@ -731,6 +731,7 @@ html.themed .my-sum > button { background: var(--t-bg); color: var(--t-fg); bord
 .au-done { margin: 10px 0; padding-left: 22px; display: grid; gap: 4px; }
 .au-done li.ok b { color: #1b5e20; }
 .au-done li.bad b { color: #b42318; }
+.au-done li.part b { color: #8a5a00; }
 .au-msg { padding: 10px 12px; border-left: 3px solid #b42318; background: #fff4f2; color: #7a1b13; }
 .au-msg.ok { border-left-color: #1b5e20; background: #eef7ee; color: #1b5e20; font-weight: 600; }
 .au-step { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ink); border-radius: var(--radius); background: #fff; color: #000; }
@@ -827,6 +828,7 @@ html.themed .ck-old { border-color: var(--t-fg); }
 .rp-steps thead th { background: #f4f4f4; }
 .rp-ok td:last-child { color: #1f6f3a; font-weight: 700; }
 .rp-bad td:last-child { color: #b3261e; font-weight: 700; }
+.rp-part td:last-child { color: #8a5a00; font-weight: 700; }
 .rp-note { color: #555; font-size: 13px; }
 .rp-fig svg, .rp-fig img { max-width: 100%; height: auto; border: 1px solid #ddd; background: #fff; }
 body.rp-on { overflow: hidden; }
@@ -835,7 +837,7 @@ body.rp-on .th-btn, body.rp-on .th-panel, body.rp-on .to-top { display: none; }
 html.themed .rp-in, html.themed .rp-bar { background: var(--t-bg); color: var(--t-fg); }
 html.themed .rp-head th, html.themed .rp-steps thead th { background: var(--t-soft); color: var(--t-fg); }
 html.themed .rp-body th, html.themed .rp-body td { border-color: var(--t-fg); }
-html.themed .rp-ok td:last-child, html.themed .rp-bad td:last-child, html.themed .rp-note { color: var(--t-fg); }
+html.themed .rp-ok td:last-child, html.themed .rp-bad td:last-child, html.themed .rp-part td:last-child, html.themed .rp-note { color: var(--t-fg); }
 @media print {
   body.rp-on { overflow: visible; }
   body.rp-on * { visibility: hidden; }
@@ -899,3 +901,33 @@ html.themed .my-sum > .my-prog { background: var(--t-bg); color: var(--t-fg); bo
 .jp-table tr.jp-gone td.jp-name { color: #7d8aa8; }
 .jp-note { margin-top: 10px; font-size: 13px; }
 @media print { .jp-sheet { border: 0; padding: 0; } .jp-table td.jp-name, .jp-table th.jp-name { position: static; } }
+
+/* ТЕЛЕФОН: головні розділи завжди видно, решта за кнопкою «Ще» */
+html { scroll-padding-top: 68px; }
+nav a.nav-more { display: none; }
+@media (max-width: 640px) {
+  nav.nav-m { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 0 4px; justify-content: flex-start; }
+  nav.nav-m a { padding: 15px 8px 13px; margin: 0; letter-spacing: .06em; }
+  nav.nav-m a:not(.nav-top):not(.nav-more) { display: none; }
+  nav.nav-m a.nav-top { order: 1; }
+  nav.nav-m a.nav-more { display: block; order: 2; margin-left: auto; padding-right: 12px; }
+  nav.nav-m a.nav-more::after { content: ' \25BE'; }
+  nav.nav-m a[hidden] { display: none !important; }
+  nav.nav-m.open { background: var(--t-bg, #fff); border-bottom: 1px solid var(--t-line, #000); box-shadow: 0 14px 30px rgba(0,0,0,.25); }
+  nav.nav-m.open a { color: var(--t-fg, #000) !important; }
+  nav.nav-m.open a.nav-more::after { content: ' \25B4'; }
+  nav.nav-m.open a:not(.nav-top):not(.nav-more) { display: block; order: 3; flex: 0 0 50%; box-sizing: border-box; border-top: 1px solid var(--t-line, #e5e5e5); border-bottom: 0; padding: 17px 8px; white-space: normal; }
+  .home-grid .tower { order: 2; }
+  .home-grid .tower svg { max-width: 120px; }
+}
+/* ноутбук: усі пункти в один рядок, «Вийти» не падає вниз і не закриває заголовок */
+@media (min-width: 1101px) and (max-width: 1480px) {
+  nav.nav-m { flex-wrap: nowrap; padding-left: 18px; padding-right: 8px; }
+  nav.nav-m a { white-space: nowrap; padding-left: 9px; padding-right: 9px; letter-spacing: .05em; }
+}
+@media (max-width: 340px) { nav.nav-m a { padding-left: 5px; padding-right: 5px; letter-spacing: 0; } }
+
+/* тест: питання з помилками */
+.tq-wrong { margin: 8px 0 16px; padding-left: 24px; display: grid; gap: 10px; }
+.tq-wrong li b { display: block; font-weight: 600; }
+.tq-wrong li span { display: block; margin-top: 2px; }

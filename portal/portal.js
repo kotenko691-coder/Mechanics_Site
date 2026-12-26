@@ -185,6 +185,16 @@
     if (window.PortalBG) window.PortalBG.set(BG_THEME[id] || 'formulas');
     document.body.setAttribute('data-view', id);
     VIEWS.forEach(function (v) { $('#' + v).hidden = (v !== id); });
+    navShow(id);
+    curView = id;
+    var hh = document.querySelector('header h1'), hp = document.querySelector('header p');
+    if (hh) hh.textContent = id === 'v-admin' ? 'Кабінет викладача' : 'Кабінет студента';
+    if (hp) hp.textContent = id === 'v-admin' ? 'Перевірка робіт, журнал оцінок і студенти' : 'Лекції з механіки для самостійного вивчення';
+    window.scrollTo(0, 0);
+  }
+
+  // які пункти меню видно; на телефоні головні лишаються в рядку, решта за кнопкою «Ще»
+  function navShow(id) {
     var loggedIn = id !== 'v-login';
     $('#nav-home').hidden = !loggedIn || id === 'v-register';
     $('#nav-journal').hidden = !loggedIn || id === 'v-register' || !(me && me.journal);
@@ -193,14 +203,27 @@
     $('#nav-fb').hidden = !loggedIn || id === 'v-register';
     $('#nav-hall').hidden = !loggedIn || id === 'v-register';
     $('#nav-my').hidden = !loggedIn || id === 'v-register' || !(me && me.journal && !me.isOwner);
-    curView = id;
     $('#nav-logout').hidden = !loggedIn;
-    $('#nav-admin').hidden = !(me && me.isOwner);
-    var hh = document.querySelector('header h1'), hp = document.querySelector('header p');
-    if (hh) hh.textContent = id === 'v-admin' ? 'Кабінет викладача' : 'Кабінет студента';
-    if (hp) hp.textContent = id === 'v-admin' ? 'Перевірка робіт, журнал оцінок і студенти' : 'Лекції з механіки для самостійного вивчення';
-    window.scrollTo(0, 0);
+    var owner = !!(me && me.isOwner), n = document.querySelector('nav');
+    $('#nav-admin').hidden = !owner;
+    var full = loggedIn && id !== 'v-register';
+    $('#nav-more').hidden = !full;
+    n.classList.toggle('nav-m', full);
+    var top = owner ? ['nav-home', 'nav-admin'] : ['nav-home', 'nav-calc', 'nav-hall'];
+    Array.prototype.forEach.call(n.querySelectorAll('a'), function (a) { a.classList.toggle('nav-top', top.indexOf(a.id) >= 0); });
+    navOpen(false);
   }
+  function navOpen(on) {
+    var n = document.querySelector('nav');
+    n.classList.toggle('open', on);
+    $('#nav-more').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  $('#nav-more').addEventListener('click', function (e) { e.preventDefault(); navOpen(!document.querySelector('nav').classList.contains('open')); });
+  document.addEventListener('click', function (e) {
+    var n = document.querySelector('nav');
+    if (n.classList.contains('open') && !(e.target.closest && e.target.closest('#nav-more'))) navOpen(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') navOpen(false); });
 
   function say(text, isError) {
     var m = $('#msg');
@@ -294,10 +317,20 @@
   }
 
   /* ---------- старт ---------- */
+  // пошта з квитка входу Google; якщо прочитати не вдалося, вважаємо, що людина та сама (сервер усе одно перевірить)
+  function sameUser(email) {
+    try {
+      var p = token.split('.');
+      var mail = p.length === 3 && p[1].length > 20 ? JSON.parse(atob(p[1].replace(/-/g, '+').replace(/_/g, '/'))).email : (token.indexOf('@') > 0 ? token : '');
+      return !mail || !email || String(mail).toLowerCase() === String(email).toLowerCase();
+    } catch (e) { return true; }
+  }
   var early = null;
   function boot() {
     // кеш із попереднього візиту: показуємо одразу, перевіряємо у фоні
     var c = cacheLoad();
+    // на спільному комп'ютері кеш міг лишитися від іншої людини: не показуємо її кабінет
+    if (c && c.me && !sameUser(c.me.email)) { cacheClear(); c = null; }
     if (c && c.me && c.items && (c.me.registered || c.me.isOwner) && !c.me.blocked && token) {
       me = c.me; items = c.items; viewGroup = c.group || '';
       showHomeShell();
@@ -309,6 +342,7 @@
         if (r.blocked) { say(ERR.BLOCKED, true); cacheClear(); show('v-login'); return; }
         if (!r.registered && !r.isOwner) { cacheClear(); showRegister(); return; }
         showHomeShell();
+        navShow(curView);
         refreshLectures();
       }).catch(function (err) { if (err && err.message === 'AUTH') fail(err); });
       return;
@@ -1110,7 +1144,7 @@
     taskRun = window.PortalTasks.run(box, info, { submit: submit, back: showTasks });
   }
   function startTask(id) {
-    api('task_start', { task: id }).then(function (r) {
+    api('task_start', { task: id, v: 2 }).then(function (r) {
       r.id = id;
       openTask(r, function (answer) { return api('task_done', { task: id, answer: answer }, true); });
     }).catch(fail);
@@ -1125,7 +1159,7 @@
     token: function () { return token; },
     who: function () {
       var st = me && me.student;
-      return { name: String((st && st.name) || 'Викладач').slice(0, 40), group: String((st && st.group) || '').slice(0, 12), owner: !!(me && me.isOwner), cam: !!(me && me.isOwner) || !!(me && String(me.email || '').toLowerCase() === 'vladislavaneznaiko@gmail.com') };
+      return { name: String((st && st.name) || 'Викладач').slice(0, 40), group: String((st && st.group) || '').slice(0, 12), owner: !!(me && me.isOwner), cam: me && me.cam !== undefined ? !!(me.isOwner || me.cam) : !!(me && me.isOwner) || !!(me && String(me.email || '').toLowerCase() === 'vladislavaneznaiko@gmail.com') };   // поки сервер не надсилає cam, діє попередній дозвіл
     },
     // теми для парт у кабінетах: назви лекцій і практичних групи поточного користувача
     lectures: function () {
@@ -1551,16 +1585,31 @@
     });
   }
 
-  function resultHtml(score, total, again) {
-    return '<div class="tq-result"><b>' + score + ' з ' + total + '</b><span>' +
+  // лекція на ту саму тему, що й тест: спочатку за назвою, потім за номером теми
+  function lectureFor(it) {
+    var norm = function (t) { return String(t || '').toLowerCase().replace(/^\s*(тема|лекція|лекции)?\s*№?\s*\d+\s*[.:)\-–]?\s*/, '').replace(/[^а-яіїєґa-z0-9]+/g, ' ').trim(); };
+    var lec = items.filter(function (x) { return (x.section || 'lec') === 'lec' && !x.locked && (x.subject || '') === (it.subject || ''); }), t = norm(it.title), num = /(\d+)/.exec(it.title || ''), f = null;
+    if (t) lec.forEach(function (x) { var y = norm(x.title); if (!f && y && (y === t || (y.length > 8 && t.length > 8 && (y.indexOf(t) >= 0 || t.indexOf(y) >= 0)))) f = x; });
+    if (!f && num) lec.forEach(function (x) { var m = /^\s*(?:тема|лекція)\s*№?\s*(\d+)/i.exec(x.title || ''); if (!f && m && +m[1] === +num[1]) f = x; });
+    return f;
+  }
+  function resultHtml(score, total, again, wrong, it) {
+    var h = '<div class="tq-result"><b>' + score + ' з ' + total + '</b><span>' +
       (again ? 'Цей тест ви вже здали. Спроба була одна.' : 'Тест здано. Бали записано у ваш журнал.') + '</span></div>';
+    if (wrong && wrong.length) {
+      var lec = it && lectureFor(it);
+      h += '<h3>Питання, у яких ви помилилися</h3><ol class="tq-wrong">' + wrong.map(function (w) {
+        return '<li><b>' + esc(w.text) + '</b>' + (w.mine == null ? '' : '<span class="muted">' + (w.mine ? 'Ваша відповідь: ' + esc(w.mine) : 'Ви не відповіли') + '</span>') + '</li>';
+      }).join('') + '</ol>' + (lec ? '<p><button type="button" class="btn" data-lec="' + esc(lec.id) + '">Повторити тему: ' + esc(lec.title) + '</button></p>' : '<p class="muted">Знайдіть відповіді в конспекті цієї теми.</p>');
+    }
+    return h;
   }
 
   function renderTest(it, r) {
     var box = $('#tq-box');
     tq = { it: it, r: r };
     if (r.done) {
-      box.innerHTML = resultHtml(r.score, r.total, true);
+      box.innerHTML = resultHtml(r.score, r.total, true, r.wrong, it);
       return;
     }
     var saved = me.isOwner ? {} : tqLoad(it);
@@ -1606,6 +1655,8 @@
   });
   $('#tq-box').addEventListener('click', function (e) {
     if (e.target.closest('#tq-doc') && current) openLecture(current, true);
+    var lb = e.target.closest('[data-lec]');
+    if (lb) items.forEach(function (x) { if (x.id === lb.getAttribute('data-lec')) openLecture(x); });
   });
   $('#tq-box').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1618,7 +1669,7 @@
     $('#tq-send').disabled = true;
     api('test_submit', { id: it.id, answers: a }).then(function (r) {
       tqClear(it);
-      $('#tq-box').innerHTML = resultHtml(r.score, r.total, r.again);
+      $('#tq-box').innerHTML = resultHtml(r.score, r.total, r.again, r.wrong, it);
       window.scrollTo(0, 0);
       if (!it.done) {
         it.done = true;
@@ -1821,9 +1872,9 @@
       if (v.done && whole) html += '<p class="au-res-h"><b>' + (bad ? 'Помилки в кроках: ' + bad + ' з ' + v.list.length + '.' : 'Усі кроки правильні.') + '</b></p>';
       else if (!v.done && whole) html += '<p class="muted">Ці кроки ви вже здали раніше:</p>';
       html += '<ol class="au-done">' + v.list.map(function (x) {
-        return '<li class="' + (x.ok ? 'ok' : 'bad') + '"><b>' + (x.ok ? '✓' : '✗') + ' ' + auSub(x.name) + '</b>' +
+        return '<li class="' + (x.ok ? 'ok' : x.carry ? 'part' : 'bad') + '"><b>' + (x.ok ? '✓' : x.carry ? '≈' : '✗') + ' ' + auSub(x.name) + '</b>' +
           (x.ok ? ' <span class="muted">' + x.pts + ' ' + (x.pts === 1 ? 'бал' : 'бали') + (x.tries > 1 ? ', з ' + x.tries + '-ї спроби' : '') + '</span>'
-            : ' <span class="muted">0 балів.</span>' + (x.hint ? '<span class="au-hint">' + auSub(x.hint) + '</span>' : '') +
+            : ' <span class="muted">' + (x.carry ? x.pts + ' ' + (x.pts === 1 ? 'бал' : 'бали') + ', частково.' : '0 балів.') + '</span>' + (x.hint ? '<span class="au-hint">' + auSub(x.hint) + '</span>' : '') +
               '<span class="au-right">Правильно: ' + auSub(x.shown) + '</span>') + '</li>';
       }).join('') + '</ol>';
     }
@@ -2613,15 +2664,15 @@
     var h = '<h2 id="rp-title">Звіт про практичну роботу</h2>' +
       '<table class="rp-head">' + head.map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>' +
       '<h3>Умова з числами студента</h3><div class="rp-fig">' + figure + '</div>' +
-      '<h3>Відповіді по кроках</h3><p class="rp-note">На кожен крок ' + r.tries + ' спроби: з першої 2 бали, з другої 1, з третьої 0.</p>' +
+      '<h3>Відповіді по кроках</h3><p class="rp-note">' + (r.mode === 'all' ? 'На кожен крок одна спроба: правильно 2 бали, правильний хід зі своїм неправильним числом 1 бал, неправильно 0.' : 'На кожен крок ' + r.tries + ' спроби: з першої 2 бали, з другої 1, з третьої 0.') + '</p>' +
       '<table class="rp-steps"><thead><tr><th>Крок</th><th>Відповіді студента</th><th>Правильна відповідь</th><th>Результат</th></tr></thead><tbody>' +
       r.list.map(function (s, i) {
         var tries = (s.a || []).map(function (a, j) { return '<div>' + (s.a.length > 1 ? (j + 1) + '-а спроба: ' : '') + esc(rpAns(r, s, a)).replace(/([A-Za-zΣσφλτμ])_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>') + '</div>'; }).join('');
         if (!tries) tries = s.done ? '<span class="rp-note">не збереглися: роботу пройдено до оновлення сайту</span>' : '';
         var res = !s.done ? (s.a && s.a.length ? 'у процесі' : 'ще не дійшов') :
-          (s.ok ? '✓ правильно' + (s.tries > 1 ? ' з ' + s.tries + '-ї спроби' : ' з першої спроби') : '✗ не розв’язав за ' + s.tries + ' спроби') +
+          (s.ok ? '✓ правильно' + (s.tries > 1 ? ' з ' + s.tries + '-ї спроби' : ' з першої спроби') : s.carry ? '≈ хід правильний, але взято своє неправильне число з попереднього кроку' : r.mode === 'all' ? '✗ неправильно' : '✗ не розв’язав за ' + s.tries + ' спроби') +
           '<br>' + s.pts + ' ' + (s.pts === 1 ? 'бал' : 'бали') + ' · ' + rpTime(s.sec);
-        return '<tr class="' + (!s.done ? '' : s.ok ? 'rp-ok' : 'rp-bad') + '"><td>' + (i + 1) + '. ' + auSub(s.name) + '</td><td>' + tries + '</td><td>' + auSub(s.right || '') + '</td><td>' + res + '</td></tr>';
+        return '<tr class="' + (!s.done ? '' : s.ok ? 'rp-ok' : s.carry ? 'rp-part' : 'rp-bad') + '"><td>' + (i + 1) + '. ' + auSub(s.name) + '</td><td>' + tries + '</td><td>' + auSub(s.right || '') + '</td><td>' + res + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<p class="rp-note">Звіт сформовано ' + rpDateTime(new Date().toISOString()) + ' на сайті з механіки.</p>';
     return h;
@@ -2652,7 +2703,7 @@
   $('#rp-view').addEventListener('keydown', function (e) { if (e.key === 'Escape') closeReport(); });
   var RP_CSS = 'body{font-family:Arial,sans-serif;color:#000;max-width:900px;margin:24px auto;padding:0 16px;line-height:1.45}' +
     'h2{font-size:22px}h3{font-size:17px;margin-top:22px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top;font-size:14px}' +
-    '.rp-head th{width:170px;background:#f3f3f3}.rp-steps thead th{background:#f3f3f3}.rp-ok td:last-child{color:#1f6f3a}.rp-bad td:last-child{color:#b3261e}' +
+    '.rp-head th{width:170px;background:#f3f3f3}.rp-steps thead th{background:#f3f3f3}.rp-ok td:last-child{color:#1f6f3a}.rp-bad td:last-child{color:#b3261e}.rp-part td:last-child{color:#8a5a00}' +
     '.rp-note{color:#555;font-size:13px}.rp-fig svg,.rp-fig img{max-width:100%;height:auto;border:1px solid #ddd}';
   $('#rp-save').addEventListener('click', function () {
     if (!rpData) return;
